@@ -80,19 +80,34 @@ Lecture 4: migration stages and verification
 
 ### Revenue is read through a function over `payments`
 
-We chose `captured_revenue_for_day`, which aggregates `payments` where `status = 'Captured'`. The alternatives were the insert-only trigger summary `daily_revenue_by_operator` and the materialized view `daily_captured_revenue`.
+**What we chose:** daily revenue is read through the function `captured_revenue_for_day`. It sums `payments` where `status = 'Captured'` every time it is called. Nothing is stored, so `payments` is the only authority.
 
-MobilityTicketing payments change after insert: a failed payment is later captured, a captured payment is refunded, a row is deleted, and a gateway can deliver the same capture twice. The trigger only sees a new `Captured` insert. In step 04 of [docs/evidence/reporting.txt](docs/evidence/reporting.txt) the function shows City Metro 122.00 across 3 payments while the trigger still shows 36 across 1. The materialized view is correct only after a refresh, and before the first refresh it raises SQLSTATE `55000`. `payments` stays the only authority. See [docs/reporting.md](docs/reporting.md#decision).
+**The alternative:** store the total in a second place. We built both versions: a summary table `daily_revenue_by_operator` kept up to date by an insert trigger, and a materialized view `daily_captured_revenue` that is filled by `REFRESH`.
+
+**Why it fits MobilityTicketing:** a payment does not stay the way it was inserted. A failed payment is later captured, a captured payment is refunded, a payment is deleted, and the gateway can send the same capture twice. The trigger only reacts to a new `Captured` insert, so it misses every later change. The materialized view is only correct right after a refresh, and before the first refresh reading it fails. The function reads the current rows, so it is always correct.
+
+**Evidence:** step 04 in [docs/evidence/reporting.txt](docs/evidence/reporting.txt). A 50 DKK payment changes from `Failed` to `Captured`. The function shows City Metro 122.00 across 3 payments. The trigger table still shows 36 across 1. The materialized view raises SQLSTATE `55000`. Full comparison: [docs/reporting.md](docs/reporting.md#decision).
 
 ### Product identity is changed in expand, backfill and contract stages
 
-We chose to add `tickets.product_id` next to `product_code` instead of replacing the column in one migration. `030` adds the column and a `NOT VALID` foreign key. `031` backfills from `product_code` and can be run again. `032` validates the key and sets `NOT NULL`. `033` drops `product_code` only after [dependency_check.sql](database/postgres/experiments/lecture04/dependency_check.sql) finds nothing that still reads it.
+**What we chose:** to move tickets from `product_code` to a new `product_id` in four small migrations instead of one:
 
-The alternative was a single migration that drops `product_code` and adds `product_id`. That breaks the old writer and old reader in [lecture04/](database/postgres/experiments/lecture04/) at the moment of deploy, and tickets sold during the change would have no product. With the staged version both old and new code work between `030` and `032`. `033` drops without `CASCADE`, and [view_blocks_drop.sql](database/postgres/experiments/lecture04/view_blocks_drop.sql) shows that a dependent view makes the drop fail instead of being removed silently. Evidence: [docs/evidence/step7.txt](docs/evidence/step7.txt).
+1. `030` adds `tickets.product_id` next to `product_code`, with a `NOT VALID` foreign key.
+2. `031` copies the product id into every existing ticket. It only touches rows that are still empty, so it can be run again.
+3. `032` validates the foreign key and makes `product_id` required.
+4. `033` drops `product_code`, without `CASCADE`, and only after [dependency_check.sql](database/postgres/experiments/lecture04/dependency_check.sql) shows that nothing still uses it.
+
+**The alternative:** one migration that drops `product_code` and adds `product_id` in the same step.
+
+**Why it fits MobilityTicketing:** application code that still reads and writes `product_code` keeps running while tickets are sold. With one big migration the old writer and old reader in [lecture04/](database/postgres/experiments/lecture04/) fail as soon as it is applied, because the column is gone. With the staged version old and new code both work from `030` until `032`, and the column is only removed when nothing uses it. Dropping without `CASCADE` means a forgotten view stops the migration instead of being deleted silently.
+
+**Evidence:** [docs/evidence/step7.txt](docs/evidence/step7.txt) shows the readers before and after the drop. [view_blocks_drop.sql](database/postgres/experiments/lecture04/view_blocks_drop.sql) shows that a view using `product_code` makes the drop fail. Run order: [docs/step7.md](docs/step7.md).
 
 ## One limitation or open question
 
-Two concurrent purchases can oversell a trip. `trips_reserved_seats_valid` checks `reserved_seats <= capacity` on the row that is written. It does not see what another transaction read at the same time, and nothing recounts `reserved_seats` against the tickets actually held. See Issue 1 in [docs/integrity-map.md](docs/integrity-map.md#issue-1).
+**What we do not guarantee:** that a trip cannot be oversold when two people buy at the same time. The check `trips_reserved_seats_valid` only verifies that `reserved_seats <= capacity` on the row being written. Two purchases can both read "1 seat left", both write a legal value, and both commit. Nothing recounts `reserved_seats` against the tickets that actually exist either.
 
-Next we would run two sessions that buy the last seat of the same trip at the same time and record whether both commit. Then we would repeat it with a single conditional update, `set reserved_seats = reserved_seats + 1 where reserved_seats < capacity`, and treat zero updated rows as sold out. We are also unsure whether a seat is held at payment authorization or only when the payment is `Captured`.
+**Evidence:** Issue 1 in [docs/integrity-map.md](docs/integrity-map.md#issue-1). The tests in [constraints_should_fail.sql](database/postgres/experiments/constraints_should_fail.sql) only show that a single write above capacity is rejected.
+
+**What we would check next:** open two sessions that buy the last seat of the same trip at the same time, and record whether both commit. Then repeat it with one conditional update, `set reserved_seats = reserved_seats + 1 where reserved_seats < capacity`, and treat zero updated rows as sold out. We are also unsure when a seat counts as taken: when the payment is authorized, or only when it is `Captured`.
 
