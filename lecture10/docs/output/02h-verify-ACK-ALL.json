@@ -1,0 +1,1 @@
+{"action":"verify","operationId":"ACK-ALL","startedAt":"2026-12-03T00:53:11.550Z","readPreference":"primary","readConcern":"majority","writeConcern":null,"retryWrites":false,"retryReads":false,"actual":{"_id":"ACK-ALL","tripId":"T102","status":"Cancelled","sourceVersion":2},"outcome":"PresentMatches","finishedAt":"2026-12-03T00:53:11.660Z","durationMs":110}

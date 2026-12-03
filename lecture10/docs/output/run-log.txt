@@ -1,0 +1,68 @@
+01:52:22.869  == 0. clean start (down -v erases only this lab's volumes)
+01:52:26.822  docker compose down -v  [exit 0, 3941 ms]
+01:52:45.588  bash run.sh up  [exit 0]  {"outcome":"Ready","replicaSet":"rs0","at":"2026-12-03T00:52:45.505Z"}
+01:52:45.590  run.sh up finished
+01:52:47.598  bash run.sh status  [exit 0, 1172 ms wall]  mongo1=StatusRead(107 ms)  
+01:52:47.608  primary = mongo1, secondaries = mongo2, mongo3
+01:52:47.609  == 1. read the cancellation from another member
+01:52:49.053  bash run.sh write BASE-MAJ majority  [exit 0, 1444 ms wall]  BASE-MAJ=Acknowledged(132 ms)  
+01:52:50.332  bash run.sh write BASE-ONE 1  [exit 0, 1277 ms wall]  BASE-ONE=Acknowledged(118 ms)  
+01:52:51.663  bash run.sh read BASE-MAJ primary  [exit 0, 1330 ms wall]  BASE-MAJ=Present(112 ms)  
+01:52:52.952  bash run.sh read BASE-MAJ secondary  [exit 0, 1287 ms wall]  BASE-MAJ=Present(142 ms)  
+01:52:54.299  bash run.sh read BASE-ONE primary  [exit 0, 1347 ms wall]  BASE-ONE=Present(125 ms)  
+01:52:55.649  bash run.sh read BASE-ONE secondary  [exit 0, 1347 ms wall]  BASE-ONE=Present(177 ms)  
+01:52:55.649  == 2. stop the primary (mongo1)
+01:52:59.152  docker compose stop mongo1  [exit 0, 3501 ms]
+01:53:00.475  bash run.sh read BASE-MAJ secondary  [exit 0, 1319 ms wall]  BASE-MAJ=Present(127 ms)  immediately after the stop
+01:53:02.003  bash run.sh write FAILOVER-01 majority  [exit 0, 1527 ms wall]  FAILOVER-01=Acknowledged(381 ms)  first attempt right after the stop
+01:53:03.295  new primary = mongo2 after 8 s counted from the start of the stop
+01:53:04.533  bash run.sh status mongo2  [exit 0, 1236 ms wall]  mongo2=StatusRead(109 ms)  
+01:53:05.874  bash run.sh write FAILOVER-02 majority  [exit 0, 1340 ms wall]  FAILOVER-02=Acknowledged(108 ms)  
+01:53:09.033  bash run.sh write ACK-ALL 3  [exit 1, 3158 ms wall]  ACK-ALL=UnknownWriteOutcome(2127 ms)  only two members up
+01:53:10.475  bash run.sh read ACK-ALL primary  [exit 0, 1441 ms wall]  ACK-ALL=Present(113 ms)  
+01:53:11.701  bash run.sh verify ACK-ALL  [exit 0, 1225 ms wall]  ACK-ALL=PresentMatches(110 ms)  
+01:53:11.702  restart the stopped member (mongo1)
+01:53:12.204  docker compose start mongo1  [exit 0, 500 ms]
+01:53:18.523  bash run.sh up  [exit 0]  {"outcome":"Ready","replicaSet":"rs0","at":"2026-12-03T00:53:18.485Z"}
+01:53:19.800  bash run.sh status mongo2  [exit 0, 1276 ms wall]  mongo2=StatusRead(125 ms)  after run.sh up
+01:53:19.801  == 3. lose the majority
+01:53:21.048  survivor will be the current primary: mongo2; stopping mongo1, mongo3
+01:53:24.718  docker compose stop mongo1 mongo3  [exit 0, 3668 ms]
+01:53:36.140  bash run.sh status mongo2  [exit 0, 1228 ms wall]  mongo2=StatusRead(115 ms)  survivor no longer PRIMARY
+01:53:40.263  bash run.sh read BASE-MAJ primary  [exit 1, 4121 ms wall]  BASE-MAJ=UnknownReadFailure(3100 ms)  
+01:53:44.397  bash run.sh read BASE-MAJ secondary  [exit 0, 4133 ms wall]  BASE-MAJ=Present(102 ms)  
+01:53:48.543  bash run.sh write NO-MAJ-ONE 1  [exit 1, 4145 ms wall]  NO-MAJ-ONE=UnknownWriteOutcome(3111 ms)  
+01:53:52.650  bash run.sh write NO-MAJ-MAJ majority  [exit 1, 4106 ms wall]  NO-MAJ-MAJ=UnknownWriteOutcome(3090 ms)  
+01:53:56.767  bash run.sh verify BASE-MAJ  [exit 1, 4116 ms wall]  BASE-MAJ=UnknownReadFailure(3090 ms)  before restoring the members
+01:53:56.768  restore the stopped members
+01:53:57.156  docker compose start mongo1 mongo3  [exit 0, 387 ms]
+01:54:07.187  bash run.sh up  [exit 0]  {"outcome":"Ready","replicaSet":"rs0","at":"2026-12-03T00:54:07.149Z"}
+01:54:08.157  bash run.sh status mongo1  [exit 0, 969 ms wall]  mongo1=StatusRead(98 ms)  after run.sh up
+01:54:08.158  == 4. check what survived
+01:54:09.219  bash run.sh check  [exit 0, 1060 ms wall]  =Pass( ms); =Pass( ms); =Pass( ms); =Pass( ms); =Pass( ms); =Pass( ms); =Pass( ms); =( ms)  
+01:54:10.364  bash run.sh write RECOVERED-01 majority  [exit 0, 1143 ms wall]  RECOVERED-01=Acknowledged(102 ms)  
+01:54:11.660  bash run.sh verify BASE-MAJ BASE-ONE FAILOVER-01 FAILOVER-02 ACK-ALL NO-MAJ-ONE NO-MAJ-MAJ RECOVERED-01 NEVER-SENT  [exit 0, 1295 ms wall]  BASE-MAJ=PresentMatches(104 ms); BASE-ONE=PresentMatches(14 ms); FAILOVER-01=PresentMatches(16 ms); FAILOVER-02=PresentMatches(14 ms); ACK-ALL=PresentMatches(15 ms); NO-MAJ-ONE=AbsentAtVerification(12 ms); NO-MAJ-MAJ=AbsentAtVerification(14 ms); RECOVERED-01=PresentMatches(13 ms); NEVER-SENT=AbsentAtVerification(15 ms)  
+01:54:12.803  bash run.sh read ACK-ALL secondary  [exit 0, 1141 ms wall]  ACK-ALL=Present(106 ms)  
+01:54:13.944  bash run.sh read FAILOVER-01 secondary  [exit 0, 1140 ms wall]  FAILOVER-01=Present(113 ms)  
+01:54:13.944  == 5. hard failure of the primary (docker compose kill)
+01:54:15.077  killing the primary: mongo2
+01:54:15.560  docker compose kill mongo2  [exit 0, 482 ms]
+01:54:19.595  bash run.sh write HARD-01 majority  [exit 1, 4034 ms wall]  HARD-01=UnknownWriteOutcome(3095 ms)  immediately after SIGKILL
+01:54:26.288  new primary after SIGKILL = mongo3, seen 11.2 s after the kill
+01:54:27.298  bash run.sh write HARD-02 majority  [exit 0, 1008 ms wall]  HARD-02=Acknowledged(102 ms)  
+01:54:28.380  bash run.sh verify HARD-01 HARD-02  [exit 0, 1082 ms wall]  HARD-01=AbsentAtVerification(105 ms); HARD-02=PresentMatches(13 ms)  
+01:54:28.912  docker compose start mongo2  [exit 0, 530 ms]
+01:54:35.477  bash run.sh up  [exit 0]  {"outcome":"Ready","replicaSet":"rs0","at":"2026-12-03T00:54:35.433Z"}
+01:54:36.513  bash run.sh status mongo1  [exit 0, 1034 ms wall]  mongo1=StatusRead(100 ms)  after run.sh up
+01:54:36.513  == 6. writes during the stale-primary window
+01:54:37.596  survivor = mongo3 (current primary), stopping mongo1, mongo2
+01:54:41.176  docker compose stop mongo1 mongo2  [exit 0, 3578 ms]
+01:54:42.328  bash run.sh write STALE-ONE 1  [exit 0, 1150 ms wall]  STALE-ONE=Acknowledged(106 ms)  0.0 s after the stop returned
+01:54:45.461  bash run.sh write STALE-MAJ majority  [exit 1, 3132 ms wall]  STALE-MAJ=UnknownWriteOutcome(2121 ms)  1.2 s after the stop returned
+01:54:46.512  bash run.sh status mongo3  [exit 0, 1051 ms wall]  mongo3=StatusRead(98 ms)  4.3 s after the stop returned
+01:54:51.855  survivor no longer primary 10.7 s after the stop returned
+01:54:55.950  bash run.sh read STALE-ONE primary  [exit 1, 4093 ms wall]  STALE-ONE=UnknownReadFailure(3093 ms)  
+01:55:00.009  bash run.sh read STALE-ONE secondary  [exit 0, 4058 ms wall]  STALE-ONE=Present(108 ms)  
+01:55:00.470  docker compose start mongo1 mongo2  [exit 0, 460 ms]
+01:55:06.996  bash run.sh up  [exit 0]  {"outcome":"Ready","replicaSet":"rs0","at":"2026-12-03T00:55:06.959Z"}
+01:55:08.114  bash run.sh verify STALE-ONE STALE-MAJ  [exit 0, 1117 ms wall]  STALE-ONE=PresentMatches(125 ms); STALE-MAJ=PresentMatches(17 ms)  

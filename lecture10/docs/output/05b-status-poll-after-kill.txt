@@ -1,0 +1,4 @@
+01:54:20.769  +  5.7s after kill  via mongo1  mongo1=SECONDARY(health 1)  mongo2=(not reachable/healthy)(health 0)  mongo3=SECONDARY(health 1)
+01:54:22.627  +  7.5s after kill  via mongo1  mongo1=SECONDARY(health 1)  mongo2=(not reachable/healthy)(health 0)  mongo3=SECONDARY(health 1)
+01:54:24.486  +  9.4s after kill  via mongo1  mongo1=SECONDARY(health 1)  mongo2=(not reachable/healthy)(health 0)  mongo3=SECONDARY(health 1)
+01:54:26.287  + 11.2s after kill  via mongo1  mongo1=SECONDARY(health 1)  mongo2=(not reachable/healthy)(health 0)  mongo3=PRIMARY(health 1)

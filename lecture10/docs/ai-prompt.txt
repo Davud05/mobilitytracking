@@ -1,0 +1,64 @@
+I am testing a MongoDB 8.0 replica set (rs0) with three voting, data-bearing members (mongo1..3) on one machine, inside a lab about whether a "trip cancelled" notice got through while members go offline. Each trial inserts one notice {_id: <request id>, tripId: 'T102', status: 'Cancelled', sourceVersion: 2} into mobility_lab10.trip_changes. My client uses retryWrites=false, retryReads=false, serverSelectionTimeoutMS=3000, and writes use wtimeout 2000.
+
+Situation: the original primary was stopped; the two remaining members elected a new primary. I then ran a write with w:3 (all three members), which can only be acknowledged by two running members, and read the same ID back from the primary.
+
+My comparison function (it only receives the result of a SUCCESSFUL read; a failed read is reported separately as UnknownReadFailure):
+
+// Compares ONE successful read with the change the application meant to store.
+//   actual   : the document returned by a successful query, or null if the query returned nothing
+//   expected : { _id, tripId, status, sourceVersion }
+//
+// Returns exactly one of:
+//   AbsentAtVerification  this successful query returned no document. It says nothing about earlier or
+//                         later moments, and a FAILED read never reaches this function (the runner reports
+//                         UnknownReadFailure for it), so "no answer" can never be mistaken for "not found".
+//   PresentMatches        a document exists and all four fields equal the expected ones
+//   PresentConflicts      a document exists but at least one field differs or is missing
+//
+// No database access, retries or writes here.
+const CHANGE_FIELDS = ['_id', 'tripId', 'status', 'sourceVersion'];
+
+// Numbers may arrive as plain JS numbers, Int32/Double wrappers or Long (64-bit); compare their numeric
+// value, but never treat a string such as "2" as the number 2.
+function numericValue(value) {
+  if (typeof value === 'number') return value;
+  if (value !== null && typeof value === 'object' && typeof value._bsontype === 'string' &&
+      ['Int32', 'Double', 'Long'].includes(value._bsontype)) {
+    return Number(value.valueOf());
+  }
+  return undefined;
+}
+
+function sameValue(actualValue, expectedValue) {
+  const expectedNumber = numericValue(expectedValue);
+  if (expectedNumber !== undefined) {
+    const actualNumber = numericValue(actualValue);
+    return actualNumber !== undefined && actualNumber === expectedNumber;
+  }
+  return actualValue === expectedValue; // strings: exact match, no trimming or case folding
+}
+
+function compareChange(actual, expected) {
+  if (actual === null || actual === undefined) return 'AbsentAtVerification';
+  if (typeof actual !== 'object' || Array.isArray(actual)) return 'PresentConflicts';
+  for (const field of CHANGE_FIELDS) {
+    // A missing field is a conflict; undefined never equals a defined expected value.
+    if (!Object.prototype.hasOwnProperty.call(actual, field)) return 'PresentConflicts';
+    if (!sameValue(actual[field], expected[field])) return 'PresentConflicts';
+  }
+  return 'PresentMatches';
+}
+
+
+Output of the write (bash run.sh write ACK-ALL 3):
+{"action":"write","operationId":"ACK-ALL","startedAt":"2026-12-03T00:53:06.867Z","readPreference":"primary","readConcern":null,"writeConcern":{"w":3,"wtimeout":2000},"retryWrites":false,"retryReads":false,"outcome":"UnknownWriteOutcome","error":{"code":64,"codeName":"WriteConcernFailed","message":"waiting for replication timed out","errorLabels":[],"response":{"code":64,"codeName":"WriteConcernFailed","errmsg":"waiting for replication timed out","errInfo":{"wtimeout":true,"writeConcern":{"w":3,"wtimeout":2000,"provenance":"clientSupplied"}},"n":1,"electionId":{"$oid":"7fffffff0000000000000002"},"opTime":{"ts":{"$timestamp":{"t":1796259186,"i":1}},"t":2},"writeConcernError":{"code":64,"codeName":"WriteConcernFailed","errmsg":"waiting for replication timed out","errInfo":{"wtimeout":true,"writeConcern":{"w":3,"wtimeout":2000,"provenance":"clientSupplied"}}},"ok":1,"$clusterTime":{"clusterTime":{"$timestamp":{"t":1796259186,"i":1}},"signature":{"hash":{"$binary":{"base64":"AAAAAAAAAAAAAAAAAAAAAAAAAAA=","subType":"00"}},"keyId":0}},"operationTime":{"$timestamp":{"t":1796259186,"i":1}}}},"finishedAt":"2026-12-03T00:53:08.994Z","durationMs":2127}
+
+Output of the read from the primary with read concern local (bash run.sh read ACK-ALL primary):
+{"action":"read","operationId":"ACK-ALL","startedAt":"2026-12-03T00:53:10.312Z","readPreference":"primary","readConcern":"local","writeConcern":null,"retryWrites":false,"retryReads":false,"actual":{"_id":"ACK-ALL","tripId":"T102","status":"Cancelled","sourceVersion":2},"outcome":"Present","finishedAt":"2026-12-03T00:53:10.425Z","durationMs":113}
+
+Output of the verification, run while the third member was still stopped (primary read with read concern majority, then my comparison function):
+{"action":"verify","operationId":"ACK-ALL","startedAt":"2026-12-03T00:53:11.550Z","readPreference":"primary","readConcern":"majority","writeConcern":null,"retryWrites":false,"retryReads":false,"actual":{"_id":"ACK-ALL","tripId":"T102","status":"Cancelled","sourceVersion":2},"outcome":"PresentMatches","finishedAt":"2026-12-03T00:53:11.660Z","durationMs":110}
+
+My interpretation: the write error (WriteConcernFailed, code 64, wtimeout) is an acknowledgement timeout, not proof that the notice is absent; the read shows the notice IS stored on the primary, and the verification with majority read concern, run while only two of the three members were still running (majority is satisfiable with two), reports PresentMatches. So "error" and "stored" are both real, and an application must verify by request ID instead of retrying blindly or assuming nothing was stored.
+
+Please suggest ONE missing check for my comparison function or challenge ONE part of my interpretation. Be specific: name the exact check or claim, say what concrete experiment or input would show whether you are right, and what result you predict. Keep it short.

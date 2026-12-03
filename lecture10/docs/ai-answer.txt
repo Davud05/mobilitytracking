@@ -1,0 +1,16 @@
+AI RESPONSE (model: gemini-4-neon-high, no tools, prompt = docs/ai-prompt.txt; answered in Danish, original below)
+
+Manglende tjek i `compareChange`: afvisning af uventede ekstra felter på `actual`.
+
+`compareChange` gennemløber kun de fire felter i `CHANGE_FIELDS` (`_id`, `tripId`, `status`, `sourceVersion`) og kontrollerer aldrig, om dokumentet i databasen indeholder ekstra felter, som applikationen ikke forventede (f.eks. fra en anden skrivning, skemaændring eller efterfølgende opdatering på samme `_id`).
+
+Konkret input til test:
+Kald `compareChange(actual, expected)` med:
+- `expected`: `{ _id: 'ACK-ALL', tripId: 'T102', status: 'Cancelled', sourceVersion: 2 }`
+- `actual`: `{ _id: 'ACK-ALL', tripId: 'T102', status: 'Cancelled', sourceVersion: 2, reverted: true }`
+
+Forudsagt resultat:
+- Nuværende kode returnerer 'PresentMatches', selvom det lagrede dokument har et ekstra felt (`reverted: true`), der afviger fra den besked, applikationen mente at gemme.
+- Med tjekket tilføjet - f.eks. `if (Object.keys(actual).some((k) => !CHANGE_FIELDS.includes(k))) return 'PresentConflicts';` - returnerer funktionen i stedet 'PresentConflicts', mens gyldige dokumenter med præcis de fire felter stadig giver 'PresentMatches'.
+
+MY DECISION: tested (docs/output/07-ai-suggestion-test.txt), prediction confirmed, NOT adopted in verify.js - see docs/evidence.md, section "AI second opinion".

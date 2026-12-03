@@ -1,0 +1,5 @@
+{"test":"exact four fields (what the lab writes)","current":"PresentMatches","suggestedStrict":"PresentMatches"}
+{"test":"AI input: extra field reverted:true","current":"PresentMatches","suggestedStrict":"PresentConflicts"}
+{"test":"harmless metadata field (ingestedAt)","current":"PresentMatches","suggestedStrict":"PresentConflicts"}
+{"test":"extra field AND wrong status","current":"PresentConflicts","suggestedStrict":"PresentConflicts"}
+{"test":"no document","current":"AbsentAtVerification","suggestedStrict":"AbsentAtVerification"}

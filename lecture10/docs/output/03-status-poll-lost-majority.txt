@@ -1,0 +1,5 @@
+01:53:26.007  +  1.3s via mongo2  mongo1=(not reachable/healthy)(health 0)  mongo2=PRIMARY(health 1, self)  mongo3=(not reachable/healthy)(health 0)
+01:53:28.219  +  3.5s via mongo2  mongo1=(not reachable/healthy)(health 0)  mongo2=PRIMARY(health 1, self)  mongo3=(not reachable/healthy)(health 0)
+01:53:30.429  +  5.7s via mongo2  mongo1=(not reachable/healthy)(health 0)  mongo2=PRIMARY(health 1, self)  mongo3=(not reachable/healthy)(health 0)
+01:53:32.675  +  8.0s via mongo2  mongo1=(not reachable/healthy)(health 0)  mongo2=PRIMARY(health 1, self)  mongo3=(not reachable/healthy)(health 0)
+01:53:34.911  + 10.2s via mongo2  mongo1=(not reachable/healthy)(health 0)  mongo2=SECONDARY(health 1, self)  mongo3=(not reachable/healthy)(health 0)

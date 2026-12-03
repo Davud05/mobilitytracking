@@ -32,6 +32,7 @@ Lectures 1-4 are the Compulsory Assignment 1 material described below. Every lat
 | 7 (43) | Route overview with EF Core: read model and command counts | [`lecture07/`](lecture07/), [`database/postgres/lecture07/`](database/postgres/lecture07/) | [docs/design.md](docs/design.md), [docs/evidence/lecture07/](docs/evidence/lecture07/README.md) |
 | 8 (44) | Departure search and query optimization | [`lecture08/`](lecture08/README.md) | [lecture08/docs/evidence.md](lecture08/docs/evidence.md), [docs/evidence/lecture08/](docs/evidence/lecture08/README.md) |
 | 9 (45) | The last seat: concurrency in PostgreSQL | [`lecture09/`](lecture09/README.md) | [lecture09/docs/evidence.md](lecture09/docs/evidence.md), [docs/evidence/lecture09/](docs/evidence/lecture09/README.md) |
+| 10 (46) | MongoDB replica set: did the cancellation get through? | [`lecture10/`](lecture10/README.md) | [lecture10/docs/evidence.md](lecture10/docs/evidence.md), [docs/evidence/lecture10/](docs/evidence/lecture10/README.md) |
 
 ## Start
 

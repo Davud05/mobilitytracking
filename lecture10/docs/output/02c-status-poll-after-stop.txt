@@ -1,0 +1,1 @@
+01:53:03.292  via mongo2  mongo1=(not reachable/healthy)(health 0)  mongo2=PRIMARY(health 1)  mongo3=SECONDARY(health 1)

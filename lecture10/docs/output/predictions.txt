@@ -1,0 +1,45 @@
+PREDICTIONS (written before running any experiment)
+
+1. Majority of three voting members = 2 acknowledgements (the primary and one secondary). w:1 = the primary only.
+   read BASE-MAJ primary   -> Present.
+   read BASE-MAJ secondary -> Present (a majority write is on at least one secondary, replication is milliseconds).
+   BASE-ONE was acknowledged by the primary alone; I expect it to be on the secondaries almost at once, but only the
+   majority write guarantees at least one copy beyond the primary. A secondary read can in principle be behind.
+2. Stopping the primary (graceful SIGTERM -> it steps down first): the two remaining members elect a new primary within
+   about 10 s (electionTimeoutMillis default 10000 ms), usually faster after a graceful stop.
+   read BASE-MAJ secondary immediately -> Present.
+   write FAILOVER-01 majority immediately -> either Acknowledged (handover already done) or UnknownWriteOutcome
+     (no primary yet: server selection timeout 3 s). Both are valid observations.
+   write FAILOVER-02 majority after the new primary exists -> Acknowledged (2 of 3 members are enough).
+   ACK-ALL w:3 with two members up -> UnknownWriteOutcome with writeConcernError (WriteConcernTimeout, code 64) after
+     about 2 s (wtimeout). read ACK-ALL primary -> Present: a write concern timeout does NOT undo the insert, so it is
+     not safe to treat the timeout as proof that nothing was stored. verify ACK-ALL -> PresentMatches.
+3. One member left (the other two stopped): it cannot win an election and, if it was primary, steps down to SECONDARY
+   after about 10 s. Then:
+   read BASE-MAJ primary   -> UnknownReadFailure (no primary: server selection timeout after 3 s)
+   read BASE-MAJ secondary -> Present (the surviving secondary still serves local-concern reads; may be stale in general)
+   write NO-MAJ-ONE 1      -> UnknownWriteOutcome (no writable primary at all; w:1 does not help)
+   write NO-MAJ-MAJ majority -> UnknownWriteOutcome (same reason)
+   Changing w cannot help before the client finds a writable primary: w only says how many members must acknowledge a
+   write that a primary accepted. verify BASE-MAJ (before restoring) -> UnknownReadFailure, exit code 1.
+4. After recovery (verify = primary read, majority read concern):
+   BASE-MAJ, BASE-ONE, FAILOVER-02, RECOVERED-01 -> PresentMatches
+   ACK-ALL -> PresentMatches (error and stored notice are both real)
+   FAILOVER-01 -> PresentMatches if it was acknowledged in step 2, otherwise AbsentAtVerification
+   NO-MAJ-ONE, NO-MAJ-MAJ, NEVER-SENT -> AbsentAtVerification (the first two never reached a primary)
+5. (own extra, added after seeing that the graceful stop in step 2 handed over at once.) Hard failure of the primary with
+   `docker compose kill` (SIGKILL, no stepdown): nobody tells the others, so they wait for the election timeout (about
+   10 s) before one of them calls an election.
+   write HARD-01 majority immediately -> UnknownWriteOutcome (no primary for about 10 s, 3 s server selection timeout)
+   the roles show NO primary for roughly 8-12 s, then one secondary becomes PRIMARY
+   write HARD-02 majority after that -> Acknowledged
+   verify HARD-01 HARD-02 -> HARD-01 AbsentAtVerification (never reached a primary), HARD-02 PresentMatches
+6. (own extra, added after the status poll of step 3 showed the survivor still reporting PRIMARY for about 10 s.)
+   Right after stopping the other two members, before the survivor steps down:
+   write STALE-ONE 1        -> Acknowledged: the survivor still believes it is primary and w:1 needs only itself,
+                               although no majority exists. So here changing w DOES change the outcome.
+   write STALE-MAJ majority -> UnknownWriteOutcome (WriteConcernFailed after the 2 s wtimeout) but the notice is stored
+                               on the survivor.
+   After the stepdown a primary read fails; after restoring the members verify -> both PresentMatches (nothing was
+   rolled back here because no other member became primary meanwhile; a rollback of w:1 data is possible in other
+   failure sequences and is NOT tested).
