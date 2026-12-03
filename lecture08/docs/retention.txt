@@ -1,0 +1,40 @@
+Timing is on.
+=== Plain table: DELETE September (39,570 rows) ===
+BEGIN
+Time: 0.123 ms
+                                                                            QUERY PLAN                                                                            
+------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Delete on validations_plain  (cost=0.00..2565.00 rows=0 width=0) (actual time=10.957..10.957 rows=0 loops=1)
+   WAL: records=39570 bytes=2136780
+   ->  Seq Scan on validations_plain  (cost=0.00..2565.00 rows=39480 width=6) (actual time=0.011..4.945 rows=39570 loops=1)
+         Filter: ((validated_utc >= '2026-09-01 00:00:00+00'::timestamp with time zone) AND (validated_utc < '2026-10-01 00:00:00+00'::timestamp with time zone))
+         Rows Removed by Filter: 80430
+ Planning Time: 0.331 ms
+ Execution Time: 11.011 ms
+(7 rows)
+
+Time: 11.751 ms
+ROLLBACK
+Time: 0.103 ms
+=== Monthly layout: DETACH and DROP the September partition ===
+BEGIN
+Time: 0.084 ms
+ALTER TABLE
+Time: 0.541 ms
+DROP TABLE
+Time: 0.382 ms
+ rows_left_in_monthly_table 
+----------------------------
+                      80430
+(1 row)
+
+Time: 3.222 ms
+ROLLBACK
+Time: 0.102 ms
+=== After rollback both tables still hold all rows ===
+ plain_rows | monthly_rows 
+------------+--------------
+     120000 |       120000
+(1 row)
+
+Time: 6.880 ms

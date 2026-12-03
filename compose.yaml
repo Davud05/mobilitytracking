@@ -70,6 +70,24 @@ services:
     environment:
       LAB_TEST_CONNECTION: Host=postgres-l07;Database=mobility_l07_test;Username=${POSTGRES_USER:-mobility};Password=${POSTGRES_PASSWORD:-mobility}
     volumes: ["./docs/evidence/lecture07:/evidence"]
+  # Lecture 8 (query optimization). Own database; `reset` recreates only schema lab08.
+  # Start with: docker compose up -d --wait postgres-l08
+  postgres-l08:
+    profiles: ["lecture08"]
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: mobility_l08
+      POSTGRES_USER: mobility
+      POSTGRES_PASSWORD: mobility
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mobility -d mobility_l08"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - lab08data:/var/lib/postgresql/data
+      - ./lecture08:/lab:ro
 volumes:
+  lab08data:
   lab07data:
   mobility-mongo:

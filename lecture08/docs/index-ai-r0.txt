@@ -1,0 +1,82 @@
+Query: candidate | Route: R-0 | UTC day: 2026-10-23
+Warm-up (not recorded)
+
+Measured run 1
+                                                                                                      QUERY PLAN                                                                                                       
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..46.03 rows=20 width=30) (actual time=0.030..0.095 rows=20 loops=1)
+   Buffers: shared hit=23
+   ->  Index Only Scan using trips_ai_idx on trips  (cost=0.42..2110.21 rows=925 width=30) (actual time=0.029..0.092 rows=20 loops=1)
+         Index Cond: ((route_id = 'R-0'::text) AND (scheduled_departure_utc >= '2026-10-23 00:00:00+00'::timestamp with time zone) AND (scheduled_departure_utc < '2026-10-24 00:00:00+00'::timestamp with time zone))
+         Heap Fetches: 20
+         Buffers: shared hit=23
+ Planning:
+   Buffers: shared hit=132
+ Planning Time: 0.237 ms
+ Execution Time: 0.111 ms
+(10 rows)
+
+
+Measured run 2
+                                                                                                      QUERY PLAN                                                                                                       
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..46.03 rows=20 width=30) (actual time=0.029..0.098 rows=20 loops=1)
+   Buffers: shared hit=23
+   ->  Index Only Scan using trips_ai_idx on trips  (cost=0.42..2110.21 rows=925 width=30) (actual time=0.028..0.096 rows=20 loops=1)
+         Index Cond: ((route_id = 'R-0'::text) AND (scheduled_departure_utc >= '2026-10-23 00:00:00+00'::timestamp with time zone) AND (scheduled_departure_utc < '2026-10-24 00:00:00+00'::timestamp with time zone))
+         Heap Fetches: 20
+         Buffers: shared hit=23
+ Planning:
+   Buffers: shared hit=132
+ Planning Time: 0.261 ms
+ Execution Time: 0.116 ms
+(10 rows)
+
+
+Measured run 3
+                                                                                                      QUERY PLAN                                                                                                       
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..46.03 rows=20 width=30) (actual time=0.029..0.096 rows=20 loops=1)
+   Buffers: shared hit=23
+   ->  Index Only Scan using trips_ai_idx on trips  (cost=0.42..2110.21 rows=925 width=30) (actual time=0.028..0.094 rows=20 loops=1)
+         Index Cond: ((route_id = 'R-0'::text) AND (scheduled_departure_utc >= '2026-10-23 00:00:00+00'::timestamp with time zone) AND (scheduled_departure_utc < '2026-10-24 00:00:00+00'::timestamp with time zone))
+         Heap Fetches: 20
+         Buffers: shared hit=23
+ Planning:
+   Buffers: shared hit=132
+ Planning Time: 0.295 ms
+ Execution Time: 0.113 ms
+(10 rows)
+
+
+Measured run 4
+                                                                                                      QUERY PLAN                                                                                                       
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..46.03 rows=20 width=30) (actual time=0.030..0.094 rows=20 loops=1)
+   Buffers: shared hit=23
+   ->  Index Only Scan using trips_ai_idx on trips  (cost=0.42..2110.21 rows=925 width=30) (actual time=0.029..0.091 rows=20 loops=1)
+         Index Cond: ((route_id = 'R-0'::text) AND (scheduled_departure_utc >= '2026-10-23 00:00:00+00'::timestamp with time zone) AND (scheduled_departure_utc < '2026-10-24 00:00:00+00'::timestamp with time zone))
+         Heap Fetches: 20
+         Buffers: shared hit=23
+ Planning:
+   Buffers: shared hit=132
+ Planning Time: 0.263 ms
+ Execution Time: 0.112 ms
+(10 rows)
+
+
+Measured run 5
+                                                                                                      QUERY PLAN                                                                                                       
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..46.03 rows=20 width=30) (actual time=0.044..0.153 rows=20 loops=1)
+   Buffers: shared hit=23
+   ->  Index Only Scan using trips_ai_idx on trips  (cost=0.42..2110.21 rows=925 width=30) (actual time=0.043..0.150 rows=20 loops=1)
+         Index Cond: ((route_id = 'R-0'::text) AND (scheduled_departure_utc >= '2026-10-23 00:00:00+00'::timestamp with time zone) AND (scheduled_departure_utc < '2026-10-24 00:00:00+00'::timestamp with time zone))
+         Heap Fetches: 20
+         Buffers: shared hit=23
+ Planning:
+   Buffers: shared hit=132
+ Planning Time: 0.414 ms
+ Execution Time: 0.176 ms
+(10 rows)
+

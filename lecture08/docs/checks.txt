@@ -1,0 +1,30 @@
+== Baseline / primary key only
+PASS: R-7, LIMIT 20. Same 20 rows in the same order.
+PASS: R-7, LIMIT NULL. Same 38 rows in the same order.
+PASS: R-0, LIMIT 20. Same 20 rows in the same order.
+PASS: R-0, LIMIT NULL. Same 991 rows in the same order.
+== Rewrite / primary key only
+PASS: R-7, LIMIT 20. Same 20 rows in the same order.
+PASS: R-7, LIMIT NULL. Same 38 rows in the same order.
+PASS: R-0, LIMIT 20. Same 20 rows in the same order.
+PASS: R-0, LIMIT NULL. Same 991 rows in the same order.
+== Rewrite / route-only index
+PASS: R-7, LIMIT 20. Same 20 rows in the same order.
+PASS: R-7, LIMIT NULL. Same 38 rows in the same order.
+PASS: R-0, LIMIT 20. Same 20 rows in the same order.
+PASS: R-0, LIMIT NULL. Same 991 rows in the same order.
+== Rewrite / chosen partial index
+PASS: R-7, LIMIT 20. Same 20 rows in the same order.
+PASS: R-7, LIMIT NULL. Same 38 rows in the same order.
+PASS: R-0, LIMIT 20. Same 20 rows in the same order.
+PASS: R-0, LIMIT NULL. Same 991 rows in the same order.
+== Rewrite / rejected: non-partial index
+PASS: R-7, LIMIT 20. Same 20 rows in the same order.
+PASS: R-7, LIMIT NULL. Same 38 rows in the same order.
+PASS: R-0, LIMIT 20. Same 20 rows in the same order.
+PASS: R-0, LIMIT NULL. Same 991 rows in the same order.
+== Rewrite / AI suggestion (INCLUDE)
+PASS: R-7, LIMIT 20. Same 20 rows in the same order.
+PASS: R-7, LIMIT NULL. Same 38 rows in the same order.
+PASS: R-0, LIMIT 20. Same 20 rows in the same order.
+PASS: R-0, LIMIT NULL. Same 991 rows in the same order.

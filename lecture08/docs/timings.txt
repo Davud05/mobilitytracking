@@ -1,0 +1,60 @@
+== Baseline / primary key only
+baseline | R-7 | docs\baseline-r7.txt
+  times ms : 6.172, 5.782, 5.093, 4.979, 4.878
+  median   : 5.093 ms   range: 4.878 - 6.172 ms
+  top node buffers: shared hit=1007
+== Baseline / primary key only
+baseline | R-0 | docs\baseline-r0.txt
+  times ms : 9.634, 9.223, 9.991, 8.933, 8.864
+  median   : 9.223 ms   range: 8.864 - 9.991 ms
+  top node buffers: shared hit=1007
+== Rewrite / primary key only
+candidate | R-7 | docs\rewrite-r7.txt
+  times ms : 4.028, 6.038, 7.114, 4.123, 4.033
+  median   : 4.123 ms   range: 4.028 - 7.114 ms
+  top node buffers: shared hit=1007
+== Rewrite / primary key only
+candidate | R-0 | docs\rewrite-r0.txt
+  times ms : 4.225, 4.135, 4.034, 4.105, 4.101
+  median   : 4.105 ms   range: 4.034 - 4.225 ms
+  top node buffers: shared hit=1007
+== Rewrite / route-only index
+candidate | R-7 | docs\index-route-r7.txt
+  times ms : 1.462, 1.343, 1.299, 1.519, 1.383
+  median   : 1.383 ms   range: 1.299 - 1.519 ms
+  top node buffers: shared hit=1011
+== Rewrite / route-only index
+candidate | R-0 | docs\index-route-r0.txt
+  times ms : 4.131, 4.104, 4.085, 4.102, 4.081
+  median   : 4.102 ms   range: 4.081 - 4.131 ms
+  top node buffers: shared hit=1007
+== Rewrite / chosen partial index
+candidate | R-7 | docs\index-chosen-r7.txt
+  times ms : 0.093, 0.092, 0.110, 0.086, 0.090
+  median   : 0.092 ms   range: 0.086 - 0.110 ms
+  top node buffers: shared hit=23
+== Rewrite / chosen partial index
+candidate | R-0 | docs\index-chosen-r0.txt
+  times ms : 0.093, 0.093, 0.089, 0.094, 0.086
+  median   : 0.093 ms   range: 0.086 - 0.094 ms
+  top node buffers: shared hit=24
+== Rewrite / rejected: non-partial index
+candidate | R-7 | docs\index-full-r7.txt
+  times ms : 0.109, 0.115, 0.098, 0.095, 0.094
+  median   : 0.098 ms   range: 0.094 - 0.115 ms
+  top node buffers: shared hit=23
+== Rewrite / rejected: non-partial index
+candidate | R-0 | docs\index-full-r0.txt
+  times ms : 0.110, 0.108, 0.108, 0.100, 0.099
+  median   : 0.108 ms   range: 0.099 - 0.110 ms
+  top node buffers: shared hit=23
+== Rewrite / AI suggestion (INCLUDE)
+candidate | R-7 | docs\index-ai-r7.txt
+  times ms : 0.110, 0.109, 0.099, 0.105, 0.127
+  median   : 0.109 ms   range: 0.099 - 0.127 ms
+  top node buffers: shared hit=24
+== Rewrite / AI suggestion (INCLUDE)
+candidate | R-0 | docs\index-ai-r0.txt
+  times ms : 0.111, 0.116, 0.113, 0.112, 0.176
+  median   : 0.113 ms   range: 0.111 - 0.176 ms
+  top node buffers: shared hit=23

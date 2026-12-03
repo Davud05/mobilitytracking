@@ -30,6 +30,7 @@ Lectures 1-4 are the Compulsory Assignment 1 material described below. Every lat
 | 5 (40) | MongoDB read model for direct journeys | [`database/mongodb/lecture05/`](database/mongodb/lecture05/) | [docs/journey-search.md](docs/journey-search.md), [docs/evidence/lecture05/](docs/evidence/lecture05/) |
 | 6 (41) | Redis cache-aside, invalidation and a seat counter | [`database/redis/lecture06/`](database/redis/lecture06/), [`database/mongodb/lecture06/`](database/mongodb/lecture06/) | [docs/evidence/lecture06/](docs/evidence/lecture06/README.md) |
 | 7 (43) | Route overview with EF Core: read model and command counts | [`lecture07/`](lecture07/), [`database/postgres/lecture07/`](database/postgres/lecture07/) | [docs/design.md](docs/design.md), [docs/evidence/lecture07/](docs/evidence/lecture07/README.md) |
+| 8 (44) | Departure search and query optimization | [`lecture08/`](lecture08/README.md) | [lecture08/docs/evidence.md](lecture08/docs/evidence.md), [docs/evidence/lecture08/](docs/evidence/lecture08/README.md) |
 
 ## Start
 

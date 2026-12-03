@@ -1,0 +1,28 @@
+== Baseline / primary key only
+ indexname  |                            indexdef                            |  size   
+------------+----------------------------------------------------------------+---------
+ trips_pkey | CREATE UNIQUE INDEX trips_pkey ON lab08.trips USING btree (id) | 2640 kB
+== Rewrite / primary key only
+ indexname  |                            indexdef                            |  size   
+------------+----------------------------------------------------------------+---------
+ trips_pkey | CREATE UNIQUE INDEX trips_pkey ON lab08.trips USING btree (id) | 2640 kB
+== Rewrite / route-only index
+    indexname    |                              indexdef                              |  size   
+-----------------+--------------------------------------------------------------------+---------
+ trips_pkey      | CREATE UNIQUE INDEX trips_pkey ON lab08.trips USING btree (id)     | 2640 kB
+ trips_route_idx | CREATE INDEX trips_route_idx ON lab08.trips USING btree (route_id) | 832 kB
+== Rewrite / chosen partial index
+              indexname              |                                                                        indexdef                                                                        |  size   
+-------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------+---------
+ trips_pkey                          | CREATE UNIQUE INDEX trips_pkey ON lab08.trips USING btree (id)                                                                                         | 2640 kB
+ trips_route_departure_scheduled_idx | CREATE INDEX trips_route_departure_scheduled_idx ON lab08.trips USING btree (route_id, scheduled_departure_utc, id) WHERE (status = 'Scheduled'::text) | 4408 kB
+== Rewrite / rejected: non-partial index
+           indexname           |                                                   indexdef                                                    |  size   
+-------------------------------+---------------------------------------------------------------------------------------------------------------+---------
+ trips_pkey                    | CREATE UNIQUE INDEX trips_pkey ON lab08.trips USING btree (id)                                                | 2640 kB
+ trips_route_departure_all_idx | CREATE INDEX trips_route_departure_all_idx ON lab08.trips USING btree (route_id, scheduled_departure_utc, id) | 4776 kB
+== Rewrite / AI suggestion (INCLUDE)
+  indexname   |                                                                     indexdef                                                                     |  size   
+--------------+--------------------------------------------------------------------------------------------------------------------------------------------------+---------
+ trips_ai_idx | CREATE INDEX trips_ai_idx ON lab08.trips USING btree (route_id, scheduled_departure_utc, id) INCLUDE (status) WHERE (status = 'Scheduled'::text) | 6384 kB
+ trips_pkey   | CREATE UNIQUE INDEX trips_pkey ON lab08.trips USING btree (id)                                                                                   | 2640 kB
