@@ -188,4 +188,4 @@ Both labs have their own Compose project and their own volumes. Their scripts ru
 
 **Evidence:** [05-invalidation.txt](docs/evidence/lecture06/05-invalidation.txt), section 5 of [docs/evidence/lecture06/README.md](docs/evidence/lecture06/README.md), and "Still open" in [docs/journey-search.md](docs/journey-search.md).
 
-**What we would check next:** how large the delay between a PostgreSQL commit and the MongoDB update is when the update is driven by an outbox table, and whether a version number in the cache key, increased by every cancellation, removes the late-write case. We would also test the booking function with more than two sessions and with SERIALIZABLE under load, which lecture 9 did not cover.
+**What we would check next:** how large the delay between a PostgreSQL commit and the MongoDB update is when the update is driven by an outbox table, and whether a version number in the cache key, increased by every cancellation, removes the late-write case. We would also test the booking function with more than two sessions and with SERIALIZABLE under load, which Louis and I did not do in our lecture 9 experiments.
