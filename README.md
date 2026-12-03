@@ -23,7 +23,7 @@ The init scripts are the lecture starter. They are not edited. Constraints and r
 
 ## Later lectures (weeks 40-47)
 
-Lectures 1-4 are the Compulsory Assignment 1 material described below. Every later lecture has its own folder, its own database or Compose profile, and a results page. Branch `lectureN` contains lectures 5 to N.
+Lectures 1-4 are the Compulsory Assignment 1 material ([review guide](#compulsory-assignment-1-review-guide)). Lectures 5-9 are the Compulsory Assignment 2 material ([review guide](#compulsory-assignment-2-review-guide)). Every later lecture has its own folder, its own database or Compose profile, and a results page. Branch `lectureN` contains lectures 5 to N.
 
 | Lecture (week) | Topic | Work | Results |
 | --- | --- | --- | --- |
@@ -125,3 +125,60 @@ Lecture 4: migration stages and verification
 
 **What we would check next:** open two sessions that buy the last seat of the same trip at the same time, and record whether both commit. Then repeat it with one conditional update, `set reserved_seats = reserved_seats + 1 where reserved_seats < capacity`, and treat zero updated rows as sold out. We are also unsure when a seat counts as taken: when the payment is authorized, or only when it is `Captured`.
 
+
+
+# Compulsory Assignment 2 review guide
+
+Submitted commit: the one in the hand-in form (tag `compulsory-assignment-2`), on branch `lecture11`. It contains all work up to `6445e55` plus this guide. Weeks 40-47 are cumulative: lectures 5-9 are the five topics below, lectures 10-11 are extra.
+
+## Setup and reset
+
+Needs Docker Desktop with Compose, the .NET 8 SDK and PowerShell. Run everything from the repository root. Every topic has its own database or volume, so topics do not disturb each other. The start, reset and check commands were run again on 3 December 2026 and passed. The long scripts (`run_lab.ps1`, `run_evidence.ps1`, `run_all.ps1`) rewrite the evidence files and were last run when the evidence was recorded.
+
+| Topic | Start | Reset and check |
+| --- | --- | --- |
+| 1 NoSQL | `docker compose up -d --wait mongo` | `docker compose exec -T mongo mongosh --quiet --file /scripts/lecture05/reset.js`, then `.../search_tests.js` (prints `All cases passed`, exit 1 on failure) |
+| 2 Redis | `docker compose up -d --wait mongo redis` | reset Mongo as above, then `dotnet run --project database/redis/lecture06/CacheLab -- key-tests`, `... -- search morning`, `.\database\redis\lecture06\run_lab.ps1 -Section 4,5` |
+| 3 Design | `docker compose up -d --wait postgres-l07` | `docker compose build app tests`, `docker compose run --rm app reset`, `docker compose run --rm tests` (53 tests), `.\lecture07\run_evidence.ps1` |
+| 4 Query | `docker compose up -d --wait postgres-l08` | `docker compose exec -T postgres-l08 bash /lab/run.sh check`, `.\lecture08\run_all.ps1` (about 30 s) |
+| 5 Transactions | `docker compose up -d --wait postgres-l09` | `docker compose exec -T postgres-l09 bash /lab/run.sh reset`, then `... check`, `.\lecture09\run_all.ps1` (about 2 min) |
+
+Erase all lab data: `docker compose --profile lecture07 --profile lecture08 --profile lecture09 down -v`.
+
+## Where to find the work
+
+1. **NoSQL, journey search.** Work: [database/mongodb/lecture05/](database/mongodb/lecture05/). Model, document boundary and change handling: [docs/journey-search.md](docs/journey-search.md). Evidence: [docs/evidence/lecture05/](docs/evidence/lecture05/), e.g. [search_tests.txt](docs/evidence/lecture05/search_tests.txt), [updates_move.txt](docs/evidence/lecture05/updates_move.txt), [growth.txt](docs/evidence/lecture05/growth.txt).
+2. **Key-value, Redis cache.** Work: [CacheLab](database/redis/lecture06/CacheLab/), [cancel_trip.js](database/mongodb/lecture06/cancel_trip.js). Freshness, source changes, failure choices: [docs/evidence/lecture06/README.md](docs/evidence/lecture06/README.md) (sections 5, 6 and 9, with [05-invalidation.txt](docs/evidence/lecture06/05-invalidation.txt) and [06-outages.txt](docs/evidence/lecture06/06-outages.txt)).
+3. **Database design, route overview.** Work: [lecture07/](lecture07/), [database/postgres/lecture07/](database/postgres/lecture07/). Access pattern and trade-offs: [docs/design.md](docs/design.md). Measurements: [docs/evidence/lecture07/README.md](docs/evidence/lecture07/README.md), [scale.txt](docs/evidence/lecture07/scale.txt), [tests.txt](docs/evidence/lecture07/tests.txt).
+4. **Query optimization, departure search.** Work: [lecture08/](lecture08/README.md) (queries and index candidates in `queries/`). Plans, measurements and the kept index: [lecture08/docs/evidence.md](lecture08/docs/evidence.md), [docs/evidence/lecture08/](docs/evidence/lecture08/README.md).
+5. **Transactions, last seat.** Work: [lecture09/sql/book.sql](lecture09/sql/book.sql) and the rejected variants in `sql/variants/`. Evidence and decision: [lecture09/docs/evidence.md](lecture09/docs/evidence.md), transcripts in [lecture09/docs/transcripts/](lecture09/docs/transcripts/), [docs/evidence/lecture09/](docs/evidence/lecture09/README.md).
+
+## Two decisions worth discussing
+
+### One MongoDB document per departure, not one array per stop pair
+
+**What we chose:** `journey_search_by_trip`, where each departure is its own document, instead of `journey_search`, where a document holds an array of departures.
+
+**The alternative:** the array model. It stores the route data once per stop pair and a search is one document read.
+
+**Why it fits MobilityTicketing:** a passenger searches a time range for one stop pair, which is one indexable `find`. The array model needs `$elemMatch` and `$unwind`, and the version without `$elemMatch` returned the wrong document without any error. The array also grows with every departure. Cancelling a trip is an `updateMany` on `tripId`. The cost is more duplicated route data: a price change touches 7 documents instead of 4.
+
+**Evidence:** [search_bug.txt](docs/evidence/lecture05/search_bug.txt) shows the false match. [alternative.txt](docs/evidence/lecture05/alternative.txt) shows that the six non-error searches return exactly the same results from both collections. [docs/journey-search.md](docs/journey-search.md#decision) has the comparison table.
+
+### The last seat is taken by a conditional `UPDATE` plus `ON CONFLICT`
+
+**What we chose:** `UPDATE trips SET reserved_seats = reserved_seats + 1 WHERE status = 'Scheduled' AND reserved_seats < capacity`. The booking row is inserted only if a row was updated, with `INSERT ... ON CONFLICT (request_id) DO NOTHING` for repeated requests.
+
+**The alternatives:** a table lock, an advisory lock, `SELECT ... FOR UPDATE`, and an optimistic check of the count that was read earlier.
+
+**Why it fits MobilityTicketing:** capacity is checked and changed in one statement, on one trip row, so passengers on other trips never wait. It is correct at READ COMMITTED without a client retry loop. The table lock made a booking for another trip wait. The advisory lock is only a convention. The optimistic check needs a retry for every conflict.
+
+**Evidence:** the supplied read-then-write left 2 bookings and `reserved_seats = 1` (experiment 1a). With the final function the second session waited, then got `ZB003` "full" (2a). Experiment 3b-3 shows the table lock blocking another trip, and 3c-4 shows a caller that ignores the advisory lock still double-booking. Experiment 6b returns the original booking ID to a repeated request. Full table: [lecture09/docs/evidence.md](lecture09/docs/evidence.md#decision).
+
+## One limitation or open question
+
+**What we do not guarantee:** that the MongoDB read model and the Redis cache follow PostgreSQL. Nothing yet carries a change from PostgreSQL to MongoDB. In the lab the cancellation script updates MongoDB by hand. Redis can then show a cancelled departure for up to 60 seconds, and a `DEL` does not close the gap: a slow search that read before the cancellation can write its old answer after it, and the stale entry stays until it expires. The `availableSeats` in MongoDB is a display value, not the number used when booking. PostgreSQL decides at purchase.
+
+**Evidence:** [05-invalidation.txt](docs/evidence/lecture06/05-invalidation.txt), section 5 of [docs/evidence/lecture06/README.md](docs/evidence/lecture06/README.md), and "Still open" in [docs/journey-search.md](docs/journey-search.md).
+
+**What we would check next:** how large the delay between a PostgreSQL commit and the MongoDB update is when the update is driven by an outbox table, and whether a version number in the cache key, increased by every cancellation, removes the late-write case. We would also test the booking function with more than two sessions and with SERIALIZABLE under load, which lecture 9 did not cover.
