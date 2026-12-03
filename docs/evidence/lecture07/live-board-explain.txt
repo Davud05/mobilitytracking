@@ -1,0 +1,39 @@
+# EXPLAIN ANALYZE of the live board SQL on 200 routes / 100,000 trips
+# One local run. The data was just loaded, so PostgreSQL has not yet marked all rows visible.
+
+ANALYZE
+ANALYZE
+                                                                                                           QUERY PLAN
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Index Scan using routes_pkey on routes r (actual rows=200 loops=1)
+   Buffers: shared hit=51781
+   SubPlan 1
+     ->  Aggregate (actual rows=1 loops=200)
+           Buffers: shared hit=50965
+           ->  Bitmap Heap Scan on trips t (actual rows=231 loops=200)
+                 Recheck Cond: ((r.id = route_id) AND (scheduled_departure_utc >= '2026-10-23 06:00:00+00'::timestamp with time zone) AND (scheduled_departure_utc < '2026-10-23 07:00:00+00'::timestamp with time zone))
+                 Filter: (status = 'Scheduled'::text)
+                 Rows Removed by Filter: 19
+                 Heap Blocks: exact=50014
+                 Buffers: shared hit=50965
+                 ->  Bitmap Index Scan on trips_route_window (actual rows=250 loops=200)
+                       Index Cond: ((route_id = r.id) AND (scheduled_departure_utc >= '2026-10-23 06:00:00+00'::timestamp with time zone) AND (scheduled_departure_utc < '2026-10-23 07:00:00+00'::timestamp with time zone))
+                       Buffers: shared hit=951
+   SubPlan 3
+     ->  Result (actual rows=1 loops=200)
+           Buffers: shared hit=813
+           InitPlan 2
+             ->  Limit (actual rows=1 loops=200)
+                   Buffers: shared hit=813
+                   ->  Index Only Scan using trips_route_window on trips t0 (actual rows=1 loops=200)
+                         Index Cond: ((route_id = r.id) AND (scheduled_departure_utc >= '2026-10-23 06:00:00+00'::timestamp with time zone) AND (scheduled_departure_utc < '2026-10-23 07:00:00+00'::timestamp with time zone))
+                         Filter: (status = 'Scheduled'::text)
+                         Rows Removed by Filter: 0
+                         Heap Fetches: 213
+                         Buffers: shared hit=813
+ Planning:
+   Buffers: shared hit=67
+ Planning Time: 0.193 ms
+ Execution Time: 32.662 ms
+(30 rows)
+

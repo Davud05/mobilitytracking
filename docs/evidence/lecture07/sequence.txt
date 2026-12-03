@@ -1,0 +1,116 @@
+# Lecture 7: acceptance sequence on 4 routes / 9 trips
+
+> docker compose run --rm app reset
+  Restored lab07: four routes, nine trips, no bookings or snapshots.
+  (exit code 0)
+
+## Baseline: lazy loading
+> docker compose run --rm app baseline
+  strategy: baseline, window 2026-10-23T06:00:00Z to 2026-10-23T07:00:00Z
+  R1 | City Loop | 2 | 2026-10-23T06:00:00Z
+  R2 | Campus Line | 2 | 2026-10-23T06:10:00Z
+  R3 | Airport Express | 0 | null
+  R4 | Harbour Shuttle | 0 | null
+  executed reads: 5, Route entities: 4, Trip entities: 9
+  SQL: docs/evidence/lecture07/logs/20261202T1724241336004Z-baseline-039e0edd.sql
+  (exit code 0)
+
+## Live board after reset
+> docker compose run --rm app overview
+  strategy: live, window 2026-10-23T06:00:00Z to 2026-10-23T07:00:00Z
+  R1 | City Loop | 2 | 2026-10-23T06:00:00Z
+  R2 | Campus Line | 2 | 2026-10-23T06:10:00Z
+  R3 | Airport Express | 0 | null
+  R4 | Harbour Shuttle | 0 | null
+  executed reads: 1, Route entities: 0, Trip entities: 0
+  SQL: docs/evidence/lecture07/logs/20261202T1724265618249Z-live-3623bc79.sql
+  (exit code 0)
+
+## Publish the plan "morning"
+> docker compose run --rm app publish morning
+  Published
+  (exit code 0)
+
+## Book T201 twice with the same request ID: same receipt, one booking
+> docker compose run --rm app book T201 campus-1
+  {
+    "Status": "Booked",
+    "Receipt": {
+      "RequestId": "campus-1",
+      "TripId": "T201",
+      "BookedAtUtc": "2026-12-02T17:24:31.145028Z"
+    }
+  }
+  (exit code 0)
+> docker compose run --rm app book T201 campus-1
+  {
+    "Status": "AlreadyBooked",
+    "Receipt": {
+      "RequestId": "campus-1",
+      "TripId": "T201",
+      "BookedAtUtc": "2026-12-02T17:24:31.145028Z"
+    }
+  }
+  (exit code 0)
+
+## Cancel T102 and rename R1
+> docker compose run --rm app cancel T102
+  Cancelled
+  (exit code 0)
+> docker compose run --rm app rename R1 "City Ring"
+  Renamed
+  (exit code 0)
+
+## Booking the cancelled trip with a fresh request ID is rejected (exit code 2)
+> docker compose run --rm app book T102 cancelled-1
+  {
+    "Status": "Cancelled",
+    "Receipt": null
+  }
+  (exit code 2)
+
+## Live board now shows the cancellation and the new name
+> docker compose run --rm app overview
+  strategy: live, window 2026-10-23T06:00:00Z to 2026-10-23T07:00:00Z
+  R1 | City Ring | 1 | 2026-10-23T06:20:00Z
+  R2 | Campus Line | 2 | 2026-10-23T06:10:00Z
+  R3 | Airport Express | 0 | null
+  R4 | Harbour Shuttle | 0 | null
+  executed reads: 1, Route entities: 0, Trip entities: 0
+  SQL: docs/evidence/lecture07/logs/20261202T1724424087553Z-live-c21be1bc.sql
+  (exit code 0)
+
+## The saved plan "morning" still shows the original values
+> docker compose run --rm app snapshot morning
+  Snapshot morning, published 2026-12-02T17:24:28.8113590Z
+  strategy: snapshot, window 2026-10-23T06:00:00Z to 2026-10-23T07:00:00Z
+  R1 | City Loop | 2 | 2026-10-23T06:00:00Z
+  R2 | Campus Line | 2 | 2026-10-23T06:10:00Z
+  R3 | Airport Express | 0 | null
+  R4 | Harbour Shuttle | 0 | null
+  executed reads: 1, Route entities: 0, Trip entities: 0
+  SQL: docs/evidence/lecture07/logs/20261202T1724447258051Z-snapshot-5560e4e5.sql
+  (exit code 0)
+
+## A new plan "revised" records the changed values
+> docker compose run --rm app publish revised
+  Published
+  (exit code 0)
+> docker compose run --rm app snapshot revised
+  Snapshot revised, published 2026-12-02T17:24:47.1116090Z
+  strategy: snapshot, window 2026-10-23T06:00:00Z to 2026-10-23T07:00:00Z
+  R1 | City Ring | 1 | 2026-10-23T06:20:00Z
+  R2 | Campus Line | 2 | 2026-10-23T06:10:00Z
+  R3 | Airport Express | 0 | null
+  R4 | Harbour Shuttle | 0 | null
+  executed reads: 1, Route entities: 0, Trip entities: 0
+  SQL: docs/evidence/lecture07/logs/20261202T1724494549320Z-snapshot-97261fe1.sql
+  (exit code 0)
+
+## Reusing a plan ID for another window is a conflict, repeating it is not
+> docker compose run --rm app publish revised 2026-10-23T07:00:00Z 2026-10-23T08:00:00Z
+  Snapshot 'revised' belongs to another time window.
+  (exit code 1)
+> docker compose run --rm app publish revised
+  AlreadyPublished
+  (exit code 0)

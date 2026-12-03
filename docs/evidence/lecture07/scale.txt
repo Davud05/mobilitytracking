@@ -1,0 +1,51 @@
+# Lecture 7: reads on 200 routes / 100,000 trips
+
+> docker compose run --rm app reset
+  Restored lab07: four routes, nine trips, no bookings or snapshots.
+  (exit code 0)
+> docker compose run --rm app scale
+  Loaded 200 routes and 100,000 trips after a fresh reset.
+  (exit code 0)
+
+## Baseline: lazy loading
+> docker compose run --rm app baseline
+  strategy: baseline, window 2026-10-23T06:00:00Z to 2026-10-23T07:00:00Z
+  R1 | City Loop | 2 | 2026-10-23T06:00:00Z
+  R2 | Campus Line | 2 | 2026-10-23T06:10:00Z
+  R3 | Airport Express | 0 | null
+  R4 | Harbour Shuttle | 0 | null
+  S005 | Scale route 5 | 236 | 2026-10-23T06:01:00Z
+  ... 200 rows in total
+  executed reads: 201, Route entities: 200, Trip entities: 100000
+  SQL: docs/evidence/lecture07/logs/20261202T1725027151408Z-baseline-38e06437.sql
+  (exit code 0)
+
+## Live board
+> docker compose run --rm app overview
+  strategy: live, window 2026-10-23T06:00:00Z to 2026-10-23T07:00:00Z
+  R1 | City Loop | 2 | 2026-10-23T06:00:00Z
+  R2 | Campus Line | 2 | 2026-10-23T06:10:00Z
+  R3 | Airport Express | 0 | null
+  R4 | Harbour Shuttle | 0 | null
+  S005 | Scale route 5 | 236 | 2026-10-23T06:01:00Z
+  ... 200 rows in total
+  executed reads: 1, Route entities: 0, Trip entities: 0
+  SQL: docs/evidence/lecture07/logs/20261202T1725047809727Z-live-c2cc1625.sql
+  (exit code 0)
+
+## Publish a plan, then read it
+> docker compose run --rm app publish scale-plan
+  Published
+  (exit code 0)
+> docker compose run --rm app snapshot scale-plan
+  Snapshot scale-plan, published 2026-12-02T17:25:06.8057320Z
+  strategy: snapshot, window 2026-10-23T06:00:00Z to 2026-10-23T07:00:00Z
+  R1 | City Loop | 2 | 2026-10-23T06:00:00Z
+  R2 | Campus Line | 2 | 2026-10-23T06:10:00Z
+  R3 | Airport Express | 0 | null
+  R4 | Harbour Shuttle | 0 | null
+  S005 | Scale route 5 | 236 | 2026-10-23T06:01:00Z
+  ... 200 rows in total
+  executed reads: 1, Route entities: 0, Trip entities: 0
+  SQL: docs/evidence/lecture07/logs/20261202T1725088537978Z-snapshot-1e2e3b55.sql
+  (exit code 0)
