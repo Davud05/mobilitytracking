@@ -1,0 +1,204 @@
+# Section 4: cache-aside tests (20 second expiry)
+
+> reset.js: MongoDB test data back to the fixture
+127.0.0.1:6379> DEL search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+(integer) 0
+127.0.0.1:6379> DEL search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T18:00:00.0000000Z:2026-10-02T19:00:00.0000000Z
+(integer) 0
+
+## Test A: first search, empty cache
+> CacheLab search morning
+  miss
+  [{"cityId":"CPH","routeId":"LINE-M2","fromStopId":"STOP-NORREPORT","toStopId":"STOP-AIRPORT","tripId":"LAB05-T-OK","departureUtc":"2026-10-02T06:20:00+00:00","arrivalUtc":"2026-10-02T06:40:00+00:00","availableSeats":10,"price":36.00,"currency":"DKK"}]
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  cache: miss
+  dataSource: MongoDB
+  cacheWrite: ok, expires in 20s
+  tripIds: ["LAB05-T-OK"]
+  mongoCalls: 1
+  redisConnectMs: 46
+  elapsedMs: 46
+  (exit code 0)
+127.0.0.1:6379> TTL search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+(integer) 20
+127.0.0.1:6379> GET search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+"{\"schemaVersion\":2,\"cachedAtUtc\":\"2026-12-02T17:04:13Z\",\"items\":[{\"cityId\":\"CPH\",\"routeId\":\"LINE-M2\",\"fromStopId\":\"STOP-NORREPORT\",\"toStopId\":\"STOP-AIRPORT\",\"tripId\":\"LAB05-T-OK\",\"departureUtc\":\"2026-10-02T06:20:00\\u002B00:00\",\"arrivalUtc\":\"2026-10-02T06:40:00\\u002B00:00\",\"availableSeats\":10,\"price\":36.00,\"currency\":\"DKK\"}]}"
+
+## Test B: same search again, inside the 20 seconds
+> CacheLab search morning
+  hit
+  [{"cityId":"CPH","routeId":"LINE-M2","fromStopId":"STOP-NORREPORT","toStopId":"STOP-AIRPORT","tripId":"LAB05-T-OK","departureUtc":"2026-10-02T06:20:00+00:00","arrivalUtc":"2026-10-02T06:40:00+00:00","availableSeats":10,"price":36.00,"currency":"DKK"}]
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  cache: hit
+  dataSource: Redis
+  cacheWrite: not needed
+  tripIds: ["LAB05-T-OK"]
+  mongoCalls: 0
+  redisConnectMs: 46
+  elapsedMs: 19
+  (exit code 0)
+127.0.0.1:6379> TTL search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+(integer) 19
+
+## Test C: same search after the entry has expired
+... waiting 20 seconds
+127.0.0.1:6379> TTL search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+(integer) -2
+> CacheLab search morning
+  miss
+  [{"cityId":"CPH","routeId":"LINE-M2","fromStopId":"STOP-NORREPORT","toStopId":"STOP-AIRPORT","tripId":"LAB05-T-OK","departureUtc":"2026-10-02T06:20:00+00:00","arrivalUtc":"2026-10-02T06:40:00+00:00","availableSeats":10,"price":36.00,"currency":"DKK"}]
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  cache: miss
+  dataSource: MongoDB
+  cacheWrite: ok, expires in 20s
+  tripIds: ["LAB05-T-OK"]
+  mongoCalls: 1
+  redisConnectMs: 44
+  elapsedMs: 46
+  (exit code 0)
+
+## An empty result is cached too (evening search, twice)
+> CacheLab search evening
+  miss
+  []
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T18:00:00.0000000Z:2026-10-02T19:00:00.0000000Z
+  cache: miss
+  dataSource: MongoDB
+  cacheWrite: ok, expires in 20s
+  tripIds: []
+  mongoCalls: 1
+  redisConnectMs: 45
+  elapsedMs: 41
+  (exit code 0)
+> CacheLab search evening
+  hit
+  []
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T18:00:00.0000000Z:2026-10-02T19:00:00.0000000Z
+  cache: hit
+  dataSource: Redis
+  cacheWrite: not needed
+  tripIds: []
+  mongoCalls: 0
+  redisConnectMs: 44
+  elapsedMs: 7
+  (exit code 0)
+127.0.0.1:6379> GET search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T18:00:00.0000000Z:2026-10-02T19:00:00.0000000Z
+"{\"schemaVersion\":2,\"cachedAtUtc\":\"2026-12-02T17:04:35Z\",\"items\":[]}"
+
+## Test D: bad values under the key
+
+### not JSON at all
+127.0.0.1:6379> SET search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z "this is not json" EX 20
+OK
+> CacheLab search morning
+  invalid
+  [{"cityId":"CPH","routeId":"LINE-M2","fromStopId":"STOP-NORREPORT","toStopId":"STOP-AIRPORT","tripId":"LAB05-T-OK","departureUtc":"2026-10-02T06:20:00+00:00","arrivalUtc":"2026-10-02T06:40:00+00:00","availableSeats":10,"price":36.00,"currency":"DKK"}]
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  cache: invalid
+  dataSource: MongoDB
+  cacheWrite: ok, expires in 20s
+  tripIds: ["LAB05-T-OK"]
+  mongoCalls: 1
+  redisConnectMs: 45
+  elapsedMs: 48
+  (exit code 0)
+
+### old schema version
+127.0.0.1:6379> SET search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z "{\"schemaVersion\":1,\"cachedAtUtc\":\"2026-10-02T06:00:00Z\",\"items\":[]}" EX 20
+OK
+> CacheLab search morning
+  invalid
+  [{"cityId":"CPH","routeId":"LINE-M2","fromStopId":"STOP-NORREPORT","toStopId":"STOP-AIRPORT","tripId":"LAB05-T-OK","departureUtc":"2026-10-02T06:20:00+00:00","arrivalUtc":"2026-10-02T06:40:00+00:00","availableSeats":10,"price":36.00,"currency":"DKK"}]
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  cache: invalid
+  dataSource: MongoDB
+  cacheWrite: ok, expires in 20s
+  tripIds: ["LAB05-T-OK"]
+  mongoCalls: 1
+  redisConnectMs: 44
+  elapsedMs: 46
+  (exit code 0)
+
+### no items field
+127.0.0.1:6379> SET search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z "{\"schemaVersion\":2,\"cachedAtUtc\":\"2026-10-02T06:00:00Z\"}" EX 20
+OK
+> CacheLab search morning
+  invalid
+  [{"cityId":"CPH","routeId":"LINE-M2","fromStopId":"STOP-NORREPORT","toStopId":"STOP-AIRPORT","tripId":"LAB05-T-OK","departureUtc":"2026-10-02T06:20:00+00:00","arrivalUtc":"2026-10-02T06:40:00+00:00","availableSeats":10,"price":36.00,"currency":"DKK"}]
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  cache: invalid
+  dataSource: MongoDB
+  cacheWrite: ok, expires in 20s
+  tripIds: ["LAB05-T-OK"]
+  mongoCalls: 1
+  redisConnectMs: 46
+  elapsedMs: 48
+  (exit code 0)
+
+### no timestamp
+127.0.0.1:6379> SET search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z "{\"schemaVersion\":2,\"items\":[]}" EX 20
+OK
+> CacheLab search morning
+  invalid
+  [{"cityId":"CPH","routeId":"LINE-M2","fromStopId":"STOP-NORREPORT","toStopId":"STOP-AIRPORT","tripId":"LAB05-T-OK","departureUtc":"2026-10-02T06:20:00+00:00","arrivalUtc":"2026-10-02T06:40:00+00:00","availableSeats":10,"price":36.00,"currency":"DKK"}]
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  cache: invalid
+  dataSource: MongoDB
+  cacheWrite: ok, expires in 20s
+  tripIds: ["LAB05-T-OK"]
+  mongoCalls: 1
+  redisConnectMs: 44
+  elapsedMs: 46
+  (exit code 0)
+
+### item with missing fields
+127.0.0.1:6379> SET search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z "{\"schemaVersion\":2,\"cachedAtUtc\":\"2026-10-02T06:00:00Z\",\"items\":[{\"tripId\":\"LAB05-T-OK\"}]}" EX 20
+OK
+> CacheLab search morning
+  invalid
+  [{"cityId":"CPH","routeId":"LINE-M2","fromStopId":"STOP-NORREPORT","toStopId":"STOP-AIRPORT","tripId":"LAB05-T-OK","departureUtc":"2026-10-02T06:20:00+00:00","arrivalUtc":"2026-10-02T06:40:00+00:00","availableSeats":10,"price":36.00,"currency":"DKK"}]
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  cache: invalid
+  dataSource: MongoDB
+  cacheWrite: ok, expires in 20s
+  tripIds: ["LAB05-T-OK"]
+  mongoCalls: 1
+  redisConnectMs: 46
+  elapsedMs: 50
+  (exit code 0)
+
+### after the last repair the entry is valid again
+127.0.0.1:6379> GET search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+"{\"schemaVersion\":2,\"cachedAtUtc\":\"2026-12-02T17:04:38Z\",\"items\":[{\"cityId\":\"CPH\",\"routeId\":\"LINE-M2\",\"fromStopId\":\"STOP-NORREPORT\",\"toStopId\":\"STOP-AIRPORT\",\"tripId\":\"LAB05-T-OK\",\"departureUtc\":\"2026-10-02T06:20:00\\u002B00:00\",\"arrivalUtc\":\"2026-10-02T06:40:00\\u002B00:00\",\"availableSeats\":10,\"price\":36.00,\"currency\":\"DKK\"}]}"
+> CacheLab search morning
+  hit
+  [{"cityId":"CPH","routeId":"LINE-M2","fromStopId":"STOP-NORREPORT","toStopId":"STOP-AIRPORT","tripId":"LAB05-T-OK","departureUtc":"2026-10-02T06:20:00+00:00","arrivalUtc":"2026-10-02T06:40:00+00:00","availableSeats":10,"price":36.00,"currency":"DKK"}]
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  cache: hit
+  dataSource: Redis
+  cacheWrite: not needed
+  tripIds: ["LAB05-T-OK"]
+  mongoCalls: 0
+  redisConnectMs: 45
+  elapsedMs: 19
+  (exit code 0)
+
+### what validation cannot catch: a well-formed entry with wrong content
+127.0.0.1:6379> SET search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z "{\"schemaVersion\":2,\"cachedAtUtc\":\"2026-10-02T06:00:00Z\",\"items\":[]}" EX 20
+OK
+> CacheLab search morning
+  hit
+  []
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  cache: hit
+  dataSource: Redis
+  cacheWrite: not needed
+  tripIds: []
+  mongoCalls: 0
+  redisConnectMs: 43
+  elapsedMs: 7
+  (exit code 0)
+127.0.0.1:6379> DEL search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+(integer) 1
+127.0.0.1:6379> DEL search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T18:00:00.0000000Z:2026-10-02T19:00:00.0000000Z
+(integer) 1

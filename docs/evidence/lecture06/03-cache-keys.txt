@@ -1,0 +1,49 @@
+# Section 3: cache keys
+
+## The key function and its checks
+> CacheLab key-tests
+  PASS  Morning and evening searches
+        search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+        search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T18:00:00.0000000Z:2026-10-02T19:00:00.0000000Z
+  PASS  Origin and destination reversed
+        search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+        search:LAB06:v2:CPH:STOP-AIRPORT:STOP-NORREPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  PASS  The same instant written as 06:00Z or 08:00+02:00
+        search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+        search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  PASS  Stop pairs A:B / C and A / B:C
+        search:LAB06:v2:CPH:A%3AB:C:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+        search:LAB06:v2:CPH:A:B%3AC:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  PASS  IDs are case-sensitive
+        search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+        search:LAB06:v2:cph:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  PASS  Empty origin is rejected
+        rejected: fromStopId must not be empty
+  PASS  Empty city is rejected
+        rejected: cityId must not be empty
+  PASS  End equal to start is rejected
+        rejected: end must be after start
+  PASS  End before start is rejected
+        rejected: end must be after start
+  
+  All key checks passed
+  (exit code 0)
+
+## An incomplete key: no start, no end, no version
+127.0.0.1:6379> DEL search:LAB06:CPH:STOP-NORREPORT:STOP-AIRPORT
+(integer) 0
+> reset.js: MongoDB test data back to the fixture
+> CacheLab incomplete-key
+  incomplete key: search:LAB06:CPH:STOP-NORREPORT:STOP-AIRPORT
+  same key for the evening search: True
+  stored morning result under it for 5 minutes: ["LAB05-T-OK"]
+  uncached evening search: []
+  (exit code 0)
+127.0.0.1:6379> GET search:LAB06:CPH:STOP-NORREPORT:STOP-AIRPORT
+"[{\"cityId\":\"CPH\",\"routeId\":\"LINE-M2\",\"fromStopId\":\"STOP-NORREPORT\",\"toStopId\":\"STOP-AIRPORT\",\"tripId\":\"LAB05-T-OK\",\"departureUtc\":\"2026-10-02T06:20:00+00:00\",\"arrivalUtc\":\"2026-10-02T06:40:00+00:00\",\"availableSeats\":10,\"price\":36.00,\"currency\":\"DKK\"}]"
+127.0.0.1:6379> TTL search:LAB06:CPH:STOP-NORREPORT:STOP-AIRPORT
+(integer) 299
+127.0.0.1:6379> DEL search:LAB06:CPH:STOP-NORREPORT:STOP-AIRPORT
+(integer) 1
+127.0.0.1:6379> GET search:LAB06:CPH:STOP-NORREPORT:STOP-AIRPORT
+(nil)

@@ -28,6 +28,7 @@ Lectures 1-4 are the Compulsory Assignment 1 material described below. Every lat
 | Lecture (week) | Topic | Work | Results |
 | --- | --- | --- | --- |
 | 5 (40) | MongoDB read model for direct journeys | [`database/mongodb/lecture05/`](database/mongodb/lecture05/) | [docs/journey-search.md](docs/journey-search.md), [docs/evidence/lecture05/](docs/evidence/lecture05/) |
+| 6 (41) | Redis cache-aside, invalidation and a seat counter | [`database/redis/lecture06/`](database/redis/lecture06/), [`database/mongodb/lecture06/`](database/mongodb/lecture06/) | [docs/evidence/lecture06/](docs/evidence/lecture06/README.md) |
 
 ## Start
 

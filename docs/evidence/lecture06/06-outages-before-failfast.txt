@@ -1,0 +1,126 @@
+# Section 6: Redis and MongoDB outages
+
+> reset.js: MongoDB test data back to the fixture
+127.0.0.1:6379> DEL search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+(integer) 0
+
+## Redis stopped, MongoDB running
+> docker compose stop redis
+> CacheLab search morning
+  cache unavailable
+  [{"cityId":"CPH","routeId":"LINE-M2","fromStopId":"STOP-NORREPORT","toStopId":"STOP-AIRPORT","tripId":"LAB05-T-OK","departureUtc":"2026-10-02T06:20:00+00:00","arrivalUtc":"2026-10-02T06:40:00+00:00","availableSeats":10,"price":36.00,"currency":"DKK"}]
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  cache: cache unavailable
+  dataSource: MongoDB
+  cacheWrite: skipped, cache unavailable
+  tripIds: ["LAB05-T-OK"]
+  mongoCalls: 1
+  redisConnectMs: 533
+  elapsedMs: 5040
+  (exit code 0)
+> CacheLab search morning
+  cache unavailable
+  [{"cityId":"CPH","routeId":"LINE-M2","fromStopId":"STOP-NORREPORT","toStopId":"STOP-AIRPORT","tripId":"LAB05-T-OK","departureUtc":"2026-10-02T06:20:00+00:00","arrivalUtc":"2026-10-02T06:40:00+00:00","availableSeats":10,"price":36.00,"currency":"DKK"}]
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  cache: cache unavailable
+  dataSource: MongoDB
+  cacheWrite: skipped, cache unavailable
+  tripIds: ["LAB05-T-OK"]
+  mongoCalls: 1
+  redisConnectMs: 522
+  elapsedMs: 5028
+  (exit code 0)
+
+## Redis and MongoDB both stopped
+> docker compose stop mongo
+> CacheLab search morning
+  cache unavailable
+  search error: MongoDB search failed and there is no usable cached result (TimeoutException: A timeout occurred after 2000ms selecting a server using CompositeServerSelector{ Selectors = ReadPreferenceServerSelector{ ReadPreference = { Mode : Primary } }, LatencyLimitingServerSelector{ AllowedLatencyRange = 00:00:00.0150000 }, OperationsCountServerSelector }. Client view of cluster state is { ClusterId : "1", Type : "Unknown", State : "Disconnected", Servers : [{ ServerId: "{ ClusterId : 1, EndPoint : "127.0.0.1:27017" }", EndPoint: "127.0.0.1:27017", ReasonChanged: "Heartbeat", State: "Disconnected", ServerVersion: , TopologyVersion: , Type: "Unknown", HeartbeatException: "MongoDB.Driver.MongoConnectionException: An exception occurred while opening a connection to the server.
+   ---> System.TimeoutException: Timed out connecting to 127.0.0.1:27017. Timeout was 00:00:01.
+     at MongoDB.Driver.Core.Connections.TcpStreamFactory.Connect(Socket socket, EndPoint endPoint, CancellationToken cancellationToken)
+     at MongoDB.Driver.Core.Connections.TcpStreamFactory.CreateStream(EndPoint endPoint, CancellationToken cancellationToken)
+  mongoCalls: 1
+     at MongoDB.Driver.Core.Connections.BinaryConnection.OpenHelper(OperationContext operationContext)
+     --- End of inner exception stack trace ---
+     at MongoDB.Driver.Core.Connections.BinaryConnection.OpenHelper(OperationContext operationContext)
+     at MongoDB.Driver.Core.Connections.BinaryConnection.Open(OperationContext operationContext)
+     at MongoDB.Driver.Core.Servers.ServerMonitor.InitializeConnection(OperationContext operationContext)
+     at MongoDB.Driver.Core.Servers.ServerMonitor.Heartbeat(CancellationToken cancellationToken)", LastHeartbeatTimestamp: "2026-12-02T17.01.21.8997701Z", LastUpdateTimestamp: "2026-12-02T17.01.21.8997706Z" }] }.)
+  redisConnectMs: 531
+  elapsedMs: 7035
+  (exit code 2)
+
+### input checks need neither service
+> CacheLab search end-equals-start
+  rejected: end must be after start
+  mongoCalls: 0
+  (exit code 1)
+> CacheLab search empty-origin
+  rejected: fromStopId must not be empty
+  mongoCalls: 0
+  (exit code 1)
+
+## Both started again. Redis starts empty because persistence is off.
+> docker compose up -d --wait mongo redis
+> reset.js: MongoDB test data back to the fixture
+> CacheLab search morning
+  miss
+  [{"cityId":"CPH","routeId":"LINE-M2","fromStopId":"STOP-NORREPORT","toStopId":"STOP-AIRPORT","tripId":"LAB05-T-OK","departureUtc":"2026-10-02T06:20:00+00:00","arrivalUtc":"2026-10-02T06:40:00+00:00","availableSeats":10,"price":36.00,"currency":"DKK"}]
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  cache: miss
+  dataSource: MongoDB
+  cacheWrite: ok, expires in 20s
+  tripIds: ["LAB05-T-OK"]
+  mongoCalls: 1
+  redisConnectMs: 45
+  elapsedMs: 47
+  (exit code 0)
+> CacheLab search morning
+  hit
+  [{"cityId":"CPH","routeId":"LINE-M2","fromStopId":"STOP-NORREPORT","toStopId":"STOP-AIRPORT","tripId":"LAB05-T-OK","departureUtc":"2026-10-02T06:20:00+00:00","arrivalUtc":"2026-10-02T06:40:00+00:00","availableSeats":10,"price":36.00,"currency":"DKK"}]
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  cache: hit
+  dataSource: Redis
+  cacheWrite: not needed
+  tripIds: ["LAB05-T-OK"]
+  mongoCalls: 0
+  redisConnectMs: 44
+  elapsedMs: 18
+  (exit code 0)
+
+## MongoDB stopped, Redis running with a cached result
+> docker compose stop mongo
+> CacheLab search morning
+  hit
+  [{"cityId":"CPH","routeId":"LINE-M2","fromStopId":"STOP-NORREPORT","toStopId":"STOP-AIRPORT","tripId":"LAB05-T-OK","departureUtc":"2026-10-02T06:20:00+00:00","arrivalUtc":"2026-10-02T06:40:00+00:00","availableSeats":10,"price":36.00,"currency":"DKK"}]
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  cache: hit
+  dataSource: Redis
+  cacheWrite: not needed
+  tripIds: ["LAB05-T-OK"]
+  mongoCalls: 0
+  redisConnectMs: 54
+  elapsedMs: 21
+  (exit code 0)
+> CacheLab search evening
+  miss
+  search error: MongoDB search failed and there is no usable cached result (TimeoutException: A timeout occurred after 2010ms selecting a server using CompositeServerSelector{ Selectors = ReadPreferenceServerSelector{ ReadPreference = { Mode : Primary } }, LatencyLimitingServerSelector{ AllowedLatencyRange = 00:00:00.0150000 }, OperationsCountServerSelector }. Client view of cluster state is { ClusterId : "1", Type : "Unknown", State : "Disconnected", Servers : [{ ServerId: "{ ClusterId : 1, EndPoint : "127.0.0.1:27017" }", EndPoint: "127.0.0.1:27017", ReasonChanged: "Heartbeat", State: "Disconnected", ServerVersion: , TopologyVersion: , Type: "Unknown", HeartbeatException: "MongoDB.Driver.MongoConnectionException: An exception occurred while opening a connection to the server.
+   ---> System.TimeoutException: Timed out connecting to 127.0.0.1:27017. Timeout was 00:00:01.
+     at MongoDB.Driver.Core.Connections.TcpStreamFactory.Connect(Socket socket, EndPoint endPoint, CancellationToken cancellationToken)
+     at MongoDB.Driver.Core.Connections.TcpStreamFactory.CreateStream(EndPoint endPoint, CancellationToken cancellationToken)
+     at MongoDB.Driver.Core.Connections.BinaryConnection.OpenHelper(OperationContext operationContext)
+     --- End of inner exception stack trace ---
+     at MongoDB.Driver.Core.Connections.BinaryConnection.OpenHelper(OperationContext operationContext)
+     at MongoDB.Driver.Core.Connections.BinaryConnection.Open(OperationContext operationContext)
+     at MongoDB.Driver.Core.Servers.ServerMonitor.InitializeConnection(OperationContext operationContext)
+     at MongoDB.Driver.Core.Servers.ServerMonitor.Heartbeat(CancellationToken cancellationToken)", LastHeartbeatTimestamp: "2026-12-02T17.01.32.5323973Z", LastUpdateTimestamp: "2026-12-02T17.01.32.5323978Z" }] }.)
+  mongoCalls: 1
+  redisConnectMs: 45
+  elapsedMs: 2031
+  (exit code 2)
+
+## Restore
+> docker compose up -d --wait mongo redis
+> reset.js: MongoDB test data back to the fixture
+127.0.0.1:6379> DEL search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+(integer) 1

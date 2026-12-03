@@ -1,0 +1,124 @@
+# Section 5: cancelling a cached departure
+
+> reset.js: MongoDB test data back to the fixture
+127.0.0.1:6379> DEL search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+(integer) 0
+
+## Cache the morning search for 5 minutes
+> CacheLab search morning --ttl 300
+  miss
+  [{"cityId":"CPH","routeId":"LINE-M2","fromStopId":"STOP-NORREPORT","toStopId":"STOP-AIRPORT","tripId":"LAB05-T-OK","departureUtc":"2026-10-02T06:20:00+00:00","arrivalUtc":"2026-10-02T06:40:00+00:00","availableSeats":10,"price":36.00,"currency":"DKK"}]
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  cache: miss
+  dataSource: MongoDB
+  cacheWrite: ok, expires in 300s
+  tripIds: ["LAB05-T-OK"]
+  mongoCalls: 1
+  redisConnectMs: 44
+  elapsedMs: 45
+  (exit code 0)
+127.0.0.1:6379> TTL search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+(integer) 300
+
+## Cancel the trip in MongoDB. The cache entry is untouched.
+> cancel_trip.js: cancel every copy of LAB05-T-OK in MongoDB
+  {
+    matchedCount: 2,
+    modifiedCount: 2
+  }
+> CacheLab search morning --uncached
+  []
+  key: none, cache not used
+  cache: not used
+  dataSource: MongoDB
+  cacheWrite: not used
+  tripIds: []
+  mongoCalls: 1
+  elapsedMs: 47
+  (exit code 0)
+
+## What the passenger sees now: the cache still holds the old answer
+> CacheLab search morning --ttl 300
+  hit
+  [{"cityId":"CPH","routeId":"LINE-M2","fromStopId":"STOP-NORREPORT","toStopId":"STOP-AIRPORT","tripId":"LAB05-T-OK","departureUtc":"2026-10-02T06:20:00+00:00","arrivalUtc":"2026-10-02T06:40:00+00:00","availableSeats":10,"price":36.00,"currency":"DKK"}]
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  cache: hit
+  dataSource: Redis
+  cacheWrite: not needed
+  tripIds: ["LAB05-T-OK"]
+  mongoCalls: 0
+  redisConnectMs: 45
+  elapsedMs: 19
+  (exit code 0)
+
+## Delete the key, then search again
+127.0.0.1:6379> DEL search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+(integer) 1
+> CacheLab search morning --ttl 300
+  miss
+  []
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  cache: miss
+  dataSource: MongoDB
+  cacheWrite: ok, expires in 300s
+  tripIds: []
+  mongoCalls: 1
+  redisConnectMs: 45
+  elapsedMs: 40
+  (exit code 0)
+
+## A search that is already running when the cancellation happens
+The search reads MongoDB, then waits 8 seconds before writing to Redis.
+> reset.js: MongoDB test data back to the fixture
+127.0.0.1:6379> DEL search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+(integer) 1
+... meanwhile: the cancellation and the invalidation both happen
+> cancel_trip.js: cancel every copy of LAB05-T-OK in MongoDB
+  {
+    matchedCount: 2,
+    modifiedCount: 2
+  }
+127.0.0.1:6379> DEL search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+(integer) 0
+> the slow search finished:
+  miss
+  [{"cityId":"CPH","routeId":"LINE-M2","fromStopId":"STOP-NORREPORT","toStopId":"STOP-AIRPORT","tripId":"LAB05-T-OK","departureUtc":"2026-10-02T06:20:00+00:00","arrivalUtc":"2026-10-02T06:40:00+00:00","availableSeats":10,"price":36.00,"currency":"DKK"}]
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  cache: miss
+  dataSource: MongoDB
+  cacheWrite: ok, expires in 300s
+  tripIds: ["LAB05-T-OK"]
+  mongoCalls: 1
+  redisConnectMs: 44
+  elapsedMs: 8057
+
+## The old answer is back in Redis after the DEL
+127.0.0.1:6379> TTL search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+(integer) 300
+> CacheLab search morning --uncached
+  []
+  key: none, cache not used
+  cache: not used
+  dataSource: MongoDB
+  cacheWrite: not used
+  tripIds: []
+  mongoCalls: 1
+  elapsedMs: 46
+  (exit code 0)
+> CacheLab search morning --ttl 300
+  hit
+  [{"cityId":"CPH","routeId":"LINE-M2","fromStopId":"STOP-NORREPORT","toStopId":"STOP-AIRPORT","tripId":"LAB05-T-OK","departureUtc":"2026-10-02T06:20:00+00:00","arrivalUtc":"2026-10-02T06:40:00+00:00","availableSeats":10,"price":36.00,"currency":"DKK"}]
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  cache: hit
+  dataSource: Redis
+  cacheWrite: not needed
+  tripIds: ["LAB05-T-OK"]
+  mongoCalls: 0
+  redisConnectMs: 45
+  elapsedMs: 19
+  (exit code 0)
+
+## Clean up
+127.0.0.1:6379> DEL search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+(integer) 1
+> reset.js: MongoDB test data back to the fixture

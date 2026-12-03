@@ -1,0 +1,108 @@
+# Section 6: Redis and MongoDB outages
+
+> reset.js: MongoDB test data back to the fixture
+127.0.0.1:6379> DEL search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+(integer) 0
+
+## Redis stopped, MongoDB running
+> docker compose stop redis
+> CacheLab search morning
+  cache unavailable (RedisConnectionException)
+  [{"cityId":"CPH","routeId":"LINE-M2","fromStopId":"STOP-NORREPORT","toStopId":"STOP-AIRPORT","tripId":"LAB05-T-OK","departureUtc":"2026-10-02T06:20:00+00:00","arrivalUtc":"2026-10-02T06:40:00+00:00","availableSeats":10,"price":36.00,"currency":"DKK"}]
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  cache: cache unavailable
+  dataSource: MongoDB
+  cacheWrite: skipped, cache unavailable
+  tripIds: ["LAB05-T-OK"]
+  mongoCalls: 1
+  redisConnectMs: 530
+  elapsedMs: 31
+  (exit code 0)
+> CacheLab search morning
+  cache unavailable (RedisConnectionException)
+  [{"cityId":"CPH","routeId":"LINE-M2","fromStopId":"STOP-NORREPORT","toStopId":"STOP-AIRPORT","tripId":"LAB05-T-OK","departureUtc":"2026-10-02T06:20:00+00:00","arrivalUtc":"2026-10-02T06:40:00+00:00","availableSeats":10,"price":36.00,"currency":"DKK"}]
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  cache: cache unavailable
+  dataSource: MongoDB
+  cacheWrite: skipped, cache unavailable
+  tripIds: ["LAB05-T-OK"]
+  mongoCalls: 1
+  redisConnectMs: 525
+  elapsedMs: 31
+  (exit code 0)
+
+## Redis and MongoDB both stopped
+> docker compose stop mongo
+> CacheLab search morning
+  cache unavailable (RedisConnectionException)
+  search error: MongoDB search failed and there is no usable cached result (TimeoutException: A timeout occurred after 2000ms selecting a server using CompositeServerSelector{ Selectors = ReadPr...)
+  mongoCalls: 1
+  redisConnectMs: 528
+  elapsedMs: 2021
+  (exit code 2)
+
+### input checks need neither service
+> CacheLab search end-equals-start
+  mongoCalls: 0
+  rejected: end must be after start
+  (exit code 1)
+> CacheLab search empty-origin
+  rejected: fromStopId must not be empty
+  mongoCalls: 0
+  (exit code 1)
+
+## Both started again. Redis starts empty because persistence is off.
+> docker compose up -d --wait mongo redis
+> reset.js: MongoDB test data back to the fixture
+> CacheLab search morning
+  miss
+  [{"cityId":"CPH","routeId":"LINE-M2","fromStopId":"STOP-NORREPORT","toStopId":"STOP-AIRPORT","tripId":"LAB05-T-OK","departureUtc":"2026-10-02T06:20:00+00:00","arrivalUtc":"2026-10-02T06:40:00+00:00","availableSeats":10,"price":36.00,"currency":"DKK"}]
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  cache: miss
+  dataSource: MongoDB
+  cacheWrite: ok, expires in 20s
+  tripIds: ["LAB05-T-OK"]
+  mongoCalls: 1
+  redisConnectMs: 44
+  elapsedMs: 45
+  (exit code 0)
+> CacheLab search morning
+  hit
+  [{"cityId":"CPH","routeId":"LINE-M2","fromStopId":"STOP-NORREPORT","toStopId":"STOP-AIRPORT","tripId":"LAB05-T-OK","departureUtc":"2026-10-02T06:20:00+00:00","arrivalUtc":"2026-10-02T06:40:00+00:00","availableSeats":10,"price":36.00,"currency":"DKK"}]
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  cache: hit
+  dataSource: Redis
+  cacheWrite: not needed
+  tripIds: ["LAB05-T-OK"]
+  mongoCalls: 0
+  redisConnectMs: 46
+  elapsedMs: 19
+  (exit code 0)
+
+## MongoDB stopped, Redis running with a cached result
+> docker compose stop mongo
+> CacheLab search morning
+  hit
+  [{"cityId":"CPH","routeId":"LINE-M2","fromStopId":"STOP-NORREPORT","toStopId":"STOP-AIRPORT","tripId":"LAB05-T-OK","departureUtc":"2026-10-02T06:20:00+00:00","arrivalUtc":"2026-10-02T06:40:00+00:00","availableSeats":10,"price":36.00,"currency":"DKK"}]
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  cache: hit
+  dataSource: Redis
+  cacheWrite: not needed
+  tripIds: ["LAB05-T-OK"]
+  mongoCalls: 0
+  redisConnectMs: 46
+  elapsedMs: 18
+  (exit code 0)
+> CacheLab search evening
+  miss
+  search error: MongoDB search failed and there is no usable cached result (TimeoutException: A timeout occurred after 2001ms selecting a server using CompositeServerSelector{ Selectors = ReadPr...)
+  mongoCalls: 1
+  redisConnectMs: 45
+  elapsedMs: 2022
+  (exit code 2)
+
+## Restore
+> docker compose up -d --wait mongo redis
+> reset.js: MongoDB test data back to the fixture
+127.0.0.1:6379> DEL search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+(integer) 1

@@ -1,0 +1,18 @@
+# Section 1: a Redis value with an expiry
+
+127.0.0.1:6379> DEL stop:LAB06:STOP-NORREPORT
+(integer) 0
+127.0.0.1:6379> SET stop:LAB06:STOP-NORREPORT "Norreport" EX 20
+OK
+127.0.0.1:6379> GET stop:LAB06:STOP-NORREPORT
+"Norreport"
+127.0.0.1:6379> TTL stop:LAB06:STOP-NORREPORT
+(integer) 19
+... waiting 6 seconds
+127.0.0.1:6379> TTL stop:LAB06:STOP-NORREPORT
+(integer) 13
+... waiting 15 more seconds (more than 20 seconds after SET)
+127.0.0.1:6379> GET stop:LAB06:STOP-NORREPORT
+(nil)
+127.0.0.1:6379> TTL stop:LAB06:STOP-NORREPORT
+(integer) -2

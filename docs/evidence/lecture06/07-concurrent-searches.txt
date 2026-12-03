@@ -1,0 +1,27 @@
+# Section 7: ten searches at the same time
+
+> reset.js: MongoDB test data back to the fixture
+127.0.0.1:6379> DEL search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+(integer) 0
+
+## No protection: 10 requests, 200 ms delay before each MongoDB query
+> CacheLab concurrent --requests 10 --delay 200
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  requests per batch: 10, artificial MongoDB delay: 200 ms, coalesce: False
+  batch 1: mongoCalls=10 elapsedMs=284 statuses=[miss=10] tripIds=[LAB05-T-OK]
+  batch 2: mongoCalls=0 elapsedMs=7 statuses=[hit=10] tripIds=[LAB05-T-OK]
+  total mongoCalls: 10. The artificial delay is removed again.
+  (exit code 0)
+127.0.0.1:6379> DEL search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+(integer) 1
+
+## Concurrent misses share one MongoDB query (inside this process)
+> CacheLab concurrent --requests 10 --delay 200 --coalesce
+  key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+  requests per batch: 10, artificial MongoDB delay: 200 ms, coalesce: True
+  batch 1: mongoCalls=1 elapsedMs=251 statuses=[miss=10] tripIds=[LAB05-T-OK]
+  batch 2: mongoCalls=0 elapsedMs=6 statuses=[hit=10] tripIds=[LAB05-T-OK]
+  total mongoCalls: 1. The artificial delay is removed again.
+  (exit code 0)
+127.0.0.1:6379> DEL search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+(integer) 1

@@ -1,0 +1,62 @@
+# Section 8: a seat counter in Redis
+
+## Seats left according to PostgreSQL: capacity - reserved_seats
+  TRIP-M2-20260429-0800|118
+  TRIP-M2-20260429-1200|120
+
+## Load the counters into Redis
+127.0.0.1:6379> SET availability:LAB06:TRIP-M2-20260429-0800 118 EX 300
+OK
+127.0.0.1:6379> SET availability:LAB06:TRIP-M2-20260429-1200 120 EX 300
+OK
+
+## A stored zero is not a missing key
+127.0.0.1:6379> SET availability:LAB06:SOLD-OUT 0 EX 300
+OK
+127.0.0.1:6379> GET availability:LAB06:SOLD-OUT
+"0"
+127.0.0.1:6379> GET availability:LAB06:NEVER-LOADED
+(nil)
+127.0.0.1:6379> EXISTS availability:LAB06:SOLD-OUT
+(integer) 1
+127.0.0.1:6379> EXISTS availability:LAB06:NEVER-LOADED
+(integer) 0
+
+## The Lua script on a counter with one seat left
+127.0.0.1:6379> SET availability:LAB06:LAST-SEAT 1 EX 300
+OK
+> redis-cli --eval decrement_if_positive.lua availability:LAB06:LAST-SEAT
+  (integer) 0
+> redis-cli --eval decrement_if_positive.lua availability:LAB06:LAST-SEAT
+  (integer) -1
+127.0.0.1:6379> GET availability:LAB06:LAST-SEAT
+"0"
+
+## The script on a stored zero and on a missing key
+> redis-cli --eval decrement_if_positive.lua availability:LAB06:SOLD-OUT
+  (integer) -1
+> redis-cli --eval decrement_if_positive.lua availability:LAB06:NEVER-LOADED
+  (error) availability unknown
+127.0.0.1:6379> EXISTS availability:LAB06:NEVER-LOADED
+(integer) 0
+
+## PostgreSQL before and after: the Redis counters changed nothing there
+  before:
+    TRIP-M2-20260429-0800|120|2
+    TRIP-M2-20260429-1200|120|0
+    tickets rows: 3
+  after:
+    TRIP-M2-20260429-0800|120|2
+    TRIP-M2-20260429-1200|120|0
+    tickets rows: 3
+  identical: True
+
+## Clean up
+127.0.0.1:6379> DEL availability:LAB06:TRIP-M2-20260429-0800
+(integer) 1
+127.0.0.1:6379> DEL availability:LAB06:TRIP-M2-20260429-1200
+(integer) 1
+127.0.0.1:6379> DEL availability:LAB06:SOLD-OUT
+(integer) 1
+127.0.0.1:6379> DEL availability:LAB06:LAST-SEAT
+(integer) 1

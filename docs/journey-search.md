@@ -138,3 +138,5 @@ The search a passenger runs is a range over departure times for one stop pair, a
 The cost is more duplication of route-level data. A price change touches 7 documents instead of 4, and city, route, and stops are stored with every departure. Both models still store a trip once per stop pair, so splitting the documents does not remove the need to update every copy.
 
 The next step is a compound index on `cityId`, `fromStopId`, `toStopId`, `departureUtc`, which is not created yet. Still open: how changes in PostgreSQL reach these documents, and how fresh `availableSeats` has to be for a passenger to trust it.
+
+The Redis cache in front of the search query (lecture 6) is documented in [docs/evidence/lecture06/README.md](evidence/lecture06/README.md).
