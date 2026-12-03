@@ -1,0 +1,47 @@
+#   === 02c-conditional-zero-rows task 2: zero-row UPDATE: cancelled, missing and full trip, single session
+#   function under test: sql/variants/02-conditional.sql
+#   backend pids: A=6702 B=6709
+#   PREDICTION: cancelled trip -> ZB002, missing trip -> ZB001, second booking of the 1-seat trip -> ZB003. Every failure aborts
+#   the transaction, so ROLLBACK leaves 0 bookings and counters 0 (T-LAST counter 1 + booking only from the first success).
+A>  BEGIN;
+A|  BEGIN
+A>  SELECT lab09.book('r-cancelled', 'passenger-A', 'T-CANCELLED');
+A|  ERROR:  ZB002: Trip T-CANCELLED is Cancelled
+A|  CONTEXT:  PL/pgSQL function lab09.book(text,text,text) line 20 at RAISE
+A|  LOCATION:  exec_stmt_raise, pl_exec.c:3913
+A>  ROLLBACK;
+A|  ROLLBACK
+A>  BEGIN;
+A|  BEGIN
+A>  SELECT lab09.book('r-missing', 'passenger-A', 'T-MISSING');
+A|  ERROR:  ZB001: Trip T-MISSING does not exist
+A|  CONTEXT:  PL/pgSQL function lab09.book(text,text,text) line 18 at RAISE
+A|  LOCATION:  exec_stmt_raise, pl_exec.c:3913
+A>  ROLLBACK;
+A|  ROLLBACK
+A>  SELECT lab09.book('r-first', 'passenger-A', 'T-LAST');
+A|   book 
+A|  ------
+A|      1
+A|  (1 row)
+A|  
+A>  BEGIN;
+A|  BEGIN
+A>  SELECT lab09.book('r-full', 'passenger-B', 'T-LAST');
+A|  ERROR:  ZB003: Trip T-LAST is full
+A|  CONTEXT:  PL/pgSQL function lab09.book(text,text,text) line 22 at RAISE
+A|  LOCATION:  exec_stmt_raise, pl_exec.c:3913
+A>  ROLLBACK;
+A|  ROLLBACK
+DB  committed state (only the first booking exists)
+DB|      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+DB| -------------+-----------+----------+----------------+---------------+--------------
+DB|  T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+DB|  T-LAST      | Scheduled |        1 |              1 |             1 | t
+DB|  T-OTHER     | Scheduled |        2 |              0 |             0 | t
+DB|  T-TWO       | Scheduled |        2 |              0 |             0 | t
+DB| (4 rows)
+DB|  id | request_id | passenger_id | trip_id 
+DB| ----+------------+--------------+---------
+DB|   1 | r-first    | passenger-A  | T-LAST
+DB| (1 row)

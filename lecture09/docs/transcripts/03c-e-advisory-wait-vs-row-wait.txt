@@ -1,0 +1,41 @@
+#   === 03c-e-advisory-wait-vs-row-wait what an advisory wait looks like compared with a row-lock wait
+#   function under test: sql/variants/03c-advisory-lock.sql
+#   backend pids: A=7337 B=7344
+#   PREDICTION: B's wait for the advisory lock shows wait_event 'advisory' and a not-granted lock of type advisory; B's wait for a row
+#   lock held by an updating transaction shows 'transactionid' (and a not-granted transactionid lock).
+A>  BEGIN;
+A|  BEGIN
+A>  SELECT pg_advisory_xact_lock(9009, 1);
+A|   pg_advisory_xact_lock 
+A|  -----------------------
+A|   
+A|  (1 row)
+A|  
+B>  BEGIN;
+B|  BEGIN
+B>  SELECT pg_advisory_xact_lock(9009, 1);
+B~  WAITING after 1528 ms: Lock/advisory blocked_by={A} lock=advisory(ExclusiveLock)
+A>  ROLLBACK;
+A|  ROLLBACK
+B~  UNBLOCKED, step finished after 1544 ms in total
+B|   pg_advisory_xact_lock 
+B|  -----------------------
+B|   
+B|  (1 row)
+B|  
+B>  ROLLBACK;
+B|  ROLLBACK
+A>  BEGIN;
+A|  BEGIN
+A>  UPDATE lab09.trips SET reserved_seats = reserved_seats WHERE id = 'T-LAST';
+A|  UPDATE 1
+B>  BEGIN;
+B|  BEGIN
+B>  UPDATE lab09.trips SET reserved_seats = reserved_seats WHERE id = 'T-LAST';
+B~  WAITING after 1532 ms: Lock/transactionid blocked_by={A} lock=transactionid(ShareLock)
+A>  ROLLBACK;
+A|  ROLLBACK
+B~  UNBLOCKED, step finished after 1547 ms in total
+B|  UPDATE 1
+B>  ROLLBACK;
+B|  ROLLBACK

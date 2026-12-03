@@ -1,0 +1,56 @@
+#   === 05f-retry-loop-serializable task 5: lab09.book with a client retry loop at SERIALIZABLE
+#   function under test: sql/variants/06-final-idempotent-conditional.sql
+#   backend pids: A=7943 B=7950
+#   PREDICTION: A books T-LAST and holds its transaction open; B's call waits on the row lock. A commits. B's conditional UPDATE meets a row
+#   changed after its snapshot -> 40001. The application rolls back and repeats the WHOLE transaction (new snapshot, same request ID):
+#   attempt 2 finds the trip full -> ZB003, which is a business answer, not a retryable error. The passenger sees 'sold out' after 2 attempts.
+#   Final: 1 booking (A), counter 1.
+A>  BEGIN ISOLATION LEVEL SERIALIZABLE;
+A|  BEGIN
+A>  SELECT lab09.book('request-A', 'passenger-A', 'T-LAST');
+A|   book 
+A|  ------
+A|      1
+A|  (1 row)
+A|  
+#   B attempt 1 of 3
+B>  BEGIN ISOLATION LEVEL SERIALIZABLE;
+B|  BEGIN
+B>  SELECT lab09.book('request-B', 'passenger-B', 'T-LAST');
+B~  WAITING after 1519 ms: Lock/transactionid blocked_by={A} lock=transactionid(ShareLock)
+A>  COMMIT;
+A|  COMMIT
+B~  UNBLOCKED, step finished after 1535 ms in total
+B|  ERROR:  40001: could not serialize access due to concurrent update
+B|  CONTEXT:  SQL statement "UPDATE lab09.trips
+B|      SET reserved_seats = reserved_seats + 1
+B|      WHERE id = p_trip_id
+B|        AND status = 'Scheduled'
+B|        AND reserved_seats < capacity"
+B|  PL/pgSQL function lab09.book(text,text,text) line 34 at SQL statement
+B|  LOCATION:  ExecUpdate, nodeModifyTable.c:2423
+B>  ROLLBACK;
+B|  ROLLBACK
+#   attempt 1 failed with 40001: roll back, repeat the whole transaction
+#   B attempt 2 of 3
+B>  BEGIN ISOLATION LEVEL SERIALIZABLE;
+B|  BEGIN
+B>  SELECT lab09.book('request-B', 'passenger-B', 'T-LAST');
+B|  ERROR:  ZB003: Trip T-LAST is full
+B|  CONTEXT:  PL/pgSQL function lab09.book(text,text,text) line 45 at RAISE
+B|  LOCATION:  exec_stmt_raise, pl_exec.c:3913
+B>  ROLLBACK;
+B|  ROLLBACK
+#   Outcome for the passenger: rejected for a business reason after 2 attempt(s): the passenger sees 'sold out'
+DB  committed state (after the retry loop)
+DB|      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+DB| -------------+-----------+----------+----------------+---------------+--------------
+DB|  T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+DB|  T-LAST      | Scheduled |        1 |              1 |             1 | t
+DB|  T-OTHER     | Scheduled |        2 |              0 |             0 | t
+DB|  T-TWO       | Scheduled |        2 |              0 |             0 | t
+DB| (4 rows)
+DB|  id | request_id | passenger_id | trip_id 
+DB| ----+------------+--------------+---------
+DB|   1 | request-A  | passenger-A  | T-LAST
+DB| (1 row)

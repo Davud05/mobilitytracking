@@ -1,0 +1,55 @@
+#   === 04b-optimistic-t-last-a-commits task 4: T-LAST (capacity 1): both read 0, A commits, B fails, B retries and is told "full"
+#   function under test: sql/book.sql as committed
+#   backend pids: A=7511 B=7518
+#   PREDICTION: same failure for B (zero rows), but on retry B reads reserved_seats = 1 = capacity: nothing to retry, the trip is full.
+#   Final: 1 booking (A), counter 1.
+A>  \set trip_id T-LAST
+A>  \set request_id request-A
+A>  \set passenger_id passenger-A
+B>  \set trip_id T-LAST
+B>  \set request_id request-B
+B>  \set passenger_id passenger-B
+A>  BEGIN ISOLATION LEVEL READ COMMITTED;
+A|  BEGIN
+A>  \i /lab/sql/variants/04-optimistic-read.sql
+A|  Read reserved_seats = 0
+B>  BEGIN ISOLATION LEVEL READ COMMITTED;
+B|  BEGIN
+B>  \i /lab/sql/variants/04-optimistic-read.sql
+B|  Read reserved_seats = 0
+A>  \i /lab/sql/variants/04-optimistic-write.sql
+A|   booking_id 
+A|  ------------
+A|            1
+A|  (1 row)
+A|  
+A|  INSERT 0 1
+A>  COMMIT;
+A|  COMMIT
+B>  \i /lab/sql/variants/04-optimistic-write.sql
+B|   booking_id 
+B|  ------------
+B|  (0 rows)
+B|  
+B|  INSERT 0 0
+B>  ROLLBACK;
+B|  ROLLBACK
+B>  BEGIN ISOLATION LEVEL READ COMMITTED;
+B|  BEGIN
+B>  \i /lab/sql/variants/04-optimistic-read.sql
+B|  Read reserved_seats = 1
+#   Retry read shows observed = 1 = capacity: the trip is full, B must not write.
+B>  ROLLBACK;
+B|  ROLLBACK
+DB  committed state (final)
+DB|      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+DB| -------------+-----------+----------+----------------+---------------+--------------
+DB|  T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+DB|  T-LAST      | Scheduled |        1 |              1 |             1 | t
+DB|  T-OTHER     | Scheduled |        2 |              0 |             0 | t
+DB|  T-TWO       | Scheduled |        2 |              0 |             0 | t
+DB| (4 rows)
+DB|  id | request_id | passenger_id | trip_id 
+DB| ----+------------+--------------+---------
+DB|   1 | request-A  | passenger-A  | T-LAST
+DB| (1 row)

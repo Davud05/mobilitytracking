@@ -1,0 +1,51 @@
+#   === 04d-optimistic-function task 4: function variant 04-optimistic.sql, T-TWO overlap
+#   function under test: sql/variants/04-optimistic.sql
+#   backend pids: A=7604 B=7611
+#   PREDICTION: the read-to-update gap inside the function is microseconds wide, so two overlapping calls do not hit the stale window
+#   by chance. A holds its row lock after its call; B reads (sees A's uncommitted 0 -> still 0), then its UPDATE waits for A;
+#   after A commits, B's WHERE (reserved_seats = 0) no longer matches: zero rows -> ZB005 'changed after it was read'. That IS the stale-read
+#   case and it is reached deterministically because B read before A committed.
+A>  BEGIN ISOLATION LEVEL READ COMMITTED;
+A|  BEGIN
+A>  SELECT lab09.book('request-A', 'passenger-A', 'T-TWO');
+A|   book 
+A|  ------
+A|      1
+A|  (1 row)
+A|  
+B>  BEGIN ISOLATION LEVEL READ COMMITTED;
+B|  BEGIN
+B>  SELECT lab09.book('request-B', 'passenger-B', 'T-TWO');
+B~  WAITING after 1525 ms: Lock/transactionid blocked_by={A} lock=transactionid(ShareLock)
+A>  COMMIT;
+A|  COMMIT
+B~  UNBLOCKED, step finished after 1539 ms in total
+B|  ERROR:  ZB005: Trip T-TWO changed after it was read; read again and retry
+B|  CONTEXT:  PL/pgSQL function lab09.book(text,text,text) line 26 at RAISE
+B|  LOCATION:  exec_stmt_raise, pl_exec.c:3913
+B>  ROLLBACK;
+B|  ROLLBACK
+#   Retry in a new transaction:
+B>  BEGIN ISOLATION LEVEL READ COMMITTED;
+B|  BEGIN
+B>  SELECT lab09.book('request-B', 'passenger-B', 'T-TWO');
+B|   book 
+B|  ------
+B|      2
+B|  (1 row)
+B|  
+B>  COMMIT;
+B|  COMMIT
+DB  committed state (after retry)
+DB|      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+DB| -------------+-----------+----------+----------------+---------------+--------------
+DB|  T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+DB|  T-LAST      | Scheduled |        1 |              0 |             0 | t
+DB|  T-OTHER     | Scheduled |        2 |              0 |             0 | t
+DB|  T-TWO       | Scheduled |        2 |              2 |             2 | t
+DB| (4 rows)
+DB|  id | request_id | passenger_id | trip_id 
+DB| ----+------------+--------------+---------
+DB|   1 | request-A  | passenger-A  | T-TWO
+DB|   2 | request-B  | passenger-B  | T-TWO
+DB| (2 rows)

@@ -1,0 +1,33 @@
+#   === 06h-replay-within-one-transaction own extra: the same request twice in one open transaction
+#   function under test: sql/variants/06-final-idempotent-conditional.sql
+#   backend pids: A=8320 B=8327
+#   PREDICTION: the second call conflicts with the first call's own uncommitted row (visible to its own transaction), so it returns the same ID
+#   without taking a second seat: counter 1 after COMMIT, one booking.
+A>  BEGIN;
+A|  BEGIN
+A>  SELECT lab09.book('twice', 'passenger-A', 'T-TWO');
+A|   book 
+A|  ------
+A|      1
+A|  (1 row)
+A|  
+A>  SELECT lab09.book('twice', 'passenger-A', 'T-TWO');
+A|   book 
+A|  ------
+A|      1
+A|  (1 row)
+A|  
+A>  COMMIT;
+A|  COMMIT
+DB  committed state (replay inside one transaction)
+DB|      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+DB| -------------+-----------+----------+----------------+---------------+--------------
+DB|  T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+DB|  T-LAST      | Scheduled |        1 |              0 |             0 | t
+DB|  T-OTHER     | Scheduled |        2 |              0 |             0 | t
+DB|  T-TWO       | Scheduled |        2 |              1 |             1 | t
+DB| (4 rows)
+DB|  id | request_id | passenger_id | trip_id 
+DB| ----+------------+--------------+---------
+DB|   1 | twice      | passenger-A  | T-TWO
+DB| (1 row)

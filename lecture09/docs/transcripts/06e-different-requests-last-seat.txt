@@ -1,0 +1,37 @@
+#   === 06e-different-requests-last-seat task 6: two DIFFERENT request IDs for the last seat
+#   function under test: sql/variants/06-final-idempotent-conditional.sql
+#   backend pids: A=8211 B=8218
+#   PREDICTION: the unique constraint does not interfere (request IDs differ). Only the conditional UPDATE decides: B waits for A, then ZB003.
+#   Final: 1 booking (A), counter 1.
+A>  BEGIN ISOLATION LEVEL READ COMMITTED;
+A|  BEGIN
+A>  SELECT lab09.book('req-1', 'passenger-A', 'T-LAST');
+A|   book 
+A|  ------
+A|      1
+A|  (1 row)
+A|  
+B>  BEGIN ISOLATION LEVEL READ COMMITTED;
+B|  BEGIN
+B>  SELECT lab09.book('req-2', 'passenger-B', 'T-LAST');
+B~  WAITING after 1525 ms: Lock/transactionid blocked_by={A} lock=transactionid(ShareLock)
+A>  COMMIT;
+A|  COMMIT
+B~  UNBLOCKED, step finished after 1540 ms in total
+B|  ERROR:  ZB003: Trip T-LAST is full
+B|  CONTEXT:  PL/pgSQL function lab09.book(text,text,text) line 45 at RAISE
+B|  LOCATION:  exec_stmt_raise, pl_exec.c:3913
+B>  ROLLBACK;
+B|  ROLLBACK
+DB  committed state (last seat given once)
+DB|      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+DB| -------------+-----------+----------+----------------+---------------+--------------
+DB|  T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+DB|  T-LAST      | Scheduled |        1 |              1 |             1 | t
+DB|  T-OTHER     | Scheduled |        2 |              0 |             0 | t
+DB|  T-TWO       | Scheduled |        2 |              0 |             0 | t
+DB| (4 rows)
+DB|  id | request_id | passenger_id | trip_id 
+DB| ----+------------+--------------+---------
+DB|   1 | req-1      | passenger-A  | T-LAST
+DB| (1 row)

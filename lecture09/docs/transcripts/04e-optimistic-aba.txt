@@ -1,0 +1,38 @@
+#   === 04e-optimistic-aba task 4: the value goes 0 -> 1 -> 0 between B reading and B writing
+#   function under test: sql/book.sql as committed
+#   backend pids: A=7656 B=7663
+#   PREDICTION: B read 0. Meanwhile one booking is made and then cancelled (counter 0 -> 1 -> 0, both committed). B's check 'reserved_seats = 0'
+#   still matches and its UPDATE succeeds although the row changed twice. An equality check on the counter detects only a net change; a version
+#   column incremented on every change (0 -> 1 -> 2) would have made B's write fail and forced a new read.
+B>  \set trip_id T-LAST
+B>  \set request_id request-B
+B>  \set passenger_id passenger-B
+B>  BEGIN ISOLATION LEVEL READ COMMITTED;
+B|  BEGIN
+B>  \i /lab/sql/variants/04-optimistic-read.sql
+B|  Read reserved_seats = 0
+A>  UPDATE lab09.trips SET reserved_seats = 1 WHERE id = 'T-LAST';
+A|  UPDATE 1
+A>  UPDATE lab09.trips SET reserved_seats = 0 WHERE id = 'T-LAST';
+A|  UPDATE 1
+B>  \i /lab/sql/variants/04-optimistic-write.sql
+B|   booking_id 
+B|  ------------
+B|            1
+B|  (1 row)
+B|  
+B|  INSERT 0 1
+B>  COMMIT;
+B|  COMMIT
+DB  committed state (B succeeded after an ABA change)
+DB|      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+DB| -------------+-----------+----------+----------------+---------------+--------------
+DB|  T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+DB|  T-LAST      | Scheduled |        1 |              1 |             1 | t
+DB|  T-OTHER     | Scheduled |        2 |              0 |             0 | t
+DB|  T-TWO       | Scheduled |        2 |              0 |             0 | t
+DB| (4 rows)
+DB|  id | request_id | passenger_id | trip_id 
+DB| ----+------------+--------------+---------
+DB|   1 | request-B  | passenger-B  | T-LAST
+DB| (1 row)

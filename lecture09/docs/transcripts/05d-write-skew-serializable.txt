@@ -1,0 +1,53 @@
+#   === 05d-write-skew-serializable task 5: write skew, rule 'one booking per passenger', SERIALIZABLE
+#   function under test: sql/variants/06-final-idempotent-conditional.sql
+#   backend pids: A=7835 B=7850
+#   PREDICTION: same schedule at SERIALIZABLE. A reads the bookings of passenger-W and B inserts into them (and vice versa): a read/write
+#   cycle that SSI detects. One of the two transactions is aborted with 40001 'could not serialize access due to read/write dependencies
+#   among transactions'; passenger-W ends with ONE booking.
+A>  BEGIN ISOLATION LEVEL SERIALIZABLE;
+A|  BEGIN
+A>  SELECT count(*) AS existing_bookings FROM lab09.bookings WHERE passenger_id = 'passenger-W';
+A|   existing_bookings 
+A|  -------------------
+A|                   0
+A|  (1 row)
+A|  
+B>  BEGIN ISOLATION LEVEL SERIALIZABLE;
+B|  BEGIN
+B>  SELECT count(*) AS existing_bookings FROM lab09.bookings WHERE passenger_id = 'passenger-W';
+B|   existing_bookings 
+B|  -------------------
+B|                   0
+B|  (1 row)
+B|  
+A>  SELECT lab09.book('skew-A', 'passenger-W', 'T-TWO');
+A|   book 
+A|  ------
+A|      1
+A|  (1 row)
+A|  
+B>  SELECT lab09.book('skew-B', 'passenger-W', 'T-OTHER');
+B|   book 
+B|  ------
+B|      2
+B|  (1 row)
+B|  
+A>  COMMIT;
+A|  COMMIT
+B>  COMMIT;
+B|  ERROR:  40001: could not serialize access due to read/write dependencies among transactions
+B|  DETAIL:  Reason code: Canceled on identification as a pivot, during commit attempt.
+B|  HINT:  The transaction might succeed if retried.
+B|  LOCATION:  PreCommit_CheckForSerializationFailure, predicate.c:4713
+DB  committed state (after the write-skew race)
+DB|      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+DB| -------------+-----------+----------+----------------+---------------+--------------
+DB|  T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+DB|  T-LAST      | Scheduled |        1 |              0 |             0 | t
+DB|  T-OTHER     | Scheduled |        2 |              0 |             0 | t
+DB|  T-TWO       | Scheduled |        2 |              1 |             1 | t
+DB| (4 rows)
+DB|  id | request_id | passenger_id | trip_id 
+DB| ----+------------+--------------+---------
+DB|   1 | skew-A     | passenger-W  | T-TWO
+DB| (1 row)

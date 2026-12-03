@@ -1,0 +1,41 @@
+#   === 03b-table-lock-c-other-trip table lock (LOCK TABLE ... EXCLUSIVE): A holds T-LAST open, B books T-OTHER
+#   function under test: sql/variants/03b-table-lock.sql
+#   backend pids: A=7062 B=7069
+#   PREDICTION: B DOES wait although the trips differ: A's EXCLUSIVE lock on the whole table conflicts with the ROW EXCLUSIVE /
+#   ROW SHARE B needs. B proceeds only after A commits, then succeeds for T-OTHER.
+A>  BEGIN ISOLATION LEVEL READ COMMITTED;
+A|  BEGIN
+A>  SELECT lab09.book('request-A', 'passenger-A', 'T-LAST');
+A|   book 
+A|  ------
+A|      1
+A|  (1 row)
+A|  
+B>  BEGIN ISOLATION LEVEL READ COMMITTED;
+B|  BEGIN
+B>  SELECT lab09.book('request-B', 'passenger-B', 'T-OTHER');
+B~  WAITING after 1525 ms: Lock/relation blocked_by={A} lock=relation(ExclusiveLock)
+#   B on T-OTHER: waiting
+A>  COMMIT;
+A|  COMMIT
+B~  UNBLOCKED, step finished after 1540 ms in total
+B|   book 
+B|  ------
+B|      2
+B|  (1 row)
+B|  
+B>  COMMIT;
+B|  COMMIT
+DB  committed state (both committed)
+DB|      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+DB| -------------+-----------+----------+----------------+---------------+--------------
+DB|  T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+DB|  T-LAST      | Scheduled |        1 |              1 |             1 | t
+DB|  T-OTHER     | Scheduled |        2 |              1 |             1 | t
+DB|  T-TWO       | Scheduled |        2 |              0 |             0 | t
+DB| (4 rows)
+DB|  id | request_id | passenger_id | trip_id 
+DB| ----+------------+--------------+---------
+DB|   1 | request-A  | passenger-A  | T-LAST
+DB|   2 | request-B  | passenger-B  | T-OTHER
+DB| (2 rows)

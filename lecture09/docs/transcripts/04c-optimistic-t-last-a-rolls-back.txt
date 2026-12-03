@@ -1,0 +1,52 @@
+#   === 04c-optimistic-t-last-a-rolls-back task 4: T-LAST: both read 0, A writes and rolls back, B writes
+#   function under test: sql/book.sql as committed
+#   backend pids: A=7546 B=7561
+#   PREDICTION: optimistic does NOT mean lock-free. A's UPDATE locks the row until A ends, so B's UPDATE waits (transactionid).
+#   A rolls back -> row is 0 again -> B's condition reserved_seats = 0 holds -> B's UPDATE succeeds and B books the seat.
+#   Final: 1 booking (B), counter 1.
+A>  \set trip_id T-LAST
+A>  \set request_id request-A
+A>  \set passenger_id passenger-A
+B>  \set trip_id T-LAST
+B>  \set request_id request-B
+B>  \set passenger_id passenger-B
+A>  BEGIN ISOLATION LEVEL READ COMMITTED;
+A|  BEGIN
+A>  \i /lab/sql/variants/04-optimistic-read.sql
+A|  Read reserved_seats = 0
+B>  BEGIN ISOLATION LEVEL READ COMMITTED;
+B|  BEGIN
+B>  \i /lab/sql/variants/04-optimistic-read.sql
+B|  Read reserved_seats = 0
+A>  \i /lab/sql/variants/04-optimistic-write.sql
+A|   booking_id 
+A|  ------------
+A|            1
+A|  (1 row)
+A|  
+A|  INSERT 0 1
+B>  \i /lab/sql/variants/04-optimistic-write.sql
+B~  WAITING after 1526 ms: Lock/transactionid blocked_by={A} lock=transactionid(ShareLock)
+A>  ROLLBACK;
+A|  ROLLBACK
+B~  UNBLOCKED, step finished after 1542 ms in total
+B|   booking_id 
+B|  ------------
+B|            2
+B|  (1 row)
+B|  
+B|  INSERT 0 1
+B>  COMMIT;
+B|  COMMIT
+DB  committed state (A rolled back, B committed)
+DB|      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+DB| -------------+-----------+----------+----------------+---------------+--------------
+DB|  T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+DB|  T-LAST      | Scheduled |        1 |              1 |             1 | t
+DB|  T-OTHER     | Scheduled |        2 |              0 |             0 | t
+DB|  T-TWO       | Scheduled |        2 |              0 |             0 | t
+DB| (4 rows)
+DB|  id | request_id | passenger_id | trip_id 
+DB| ----+------------+--------------+---------
+DB|   2 | request-B  | passenger-B  | T-LAST
+DB| (1 row)

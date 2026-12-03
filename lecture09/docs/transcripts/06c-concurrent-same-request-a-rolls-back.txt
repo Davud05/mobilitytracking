@@ -1,0 +1,40 @@
+#   === 06c-concurrent-same-request-a-rolls-back task 6.2: same request on T-TWO from A and B, A rolls back
+#   function under test: sql/variants/06-final-idempotent-conditional.sql
+#   backend pids: A=8103 B=8110
+#   PREDICTION: B waits as before. A's ROLLBACK removes A's row, so there is no conflict: B's INSERT goes through, B takes the seat and
+#   returns its own new ID (2: ID 1 was consumed by A's rolled-back insert). A returned ID is only real if its transaction commits.
+#   Final: 1 booking, counter 1.
+A>  BEGIN ISOLATION LEVEL READ COMMITTED;
+A|  BEGIN
+A>  SELECT lab09.book('repeat-A', 'passenger-A', 'T-TWO');
+A|   book 
+A|  ------
+A|      1
+A|  (1 row)
+A|  
+B>  BEGIN ISOLATION LEVEL READ COMMITTED;
+B|  BEGIN
+B>  SELECT lab09.book('repeat-A', 'passenger-A', 'T-TWO');
+B~  WAITING after 1519 ms: Lock/transactionid blocked_by={A} lock=transactionid(ShareLock)
+A>  ROLLBACK;
+A|  ROLLBACK
+B~  UNBLOCKED, step finished after 1535 ms in total
+B|   book 
+B|  ------
+B|      2
+B|  (1 row)
+B|  
+B>  COMMIT;
+B|  COMMIT
+DB  committed state (A rolled back, B booked)
+DB|      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+DB| -------------+-----------+----------+----------------+---------------+--------------
+DB|  T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+DB|  T-LAST      | Scheduled |        1 |              0 |             0 | t
+DB|  T-OTHER     | Scheduled |        2 |              0 |             0 | t
+DB|  T-TWO       | Scheduled |        2 |              1 |             1 | t
+DB| (4 rows)
+DB|  id | request_id | passenger_id | trip_id 
+DB| ----+------------+--------------+---------
+DB|   2 | repeat-A   | passenger-A  | T-TWO
+DB| (1 row)

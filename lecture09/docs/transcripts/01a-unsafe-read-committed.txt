@@ -1,0 +1,54 @@
+#   === 01a-unsafe-read-committed task 1: supplied unsafe sequence, READ COMMITTED
+#   function under test: sql/book.sql as committed
+#   backend pids: A=6457 B=6464
+#   PREDICTION (written before running): both sessions read reserved_seats=0 / can_book=t. A writes and commits (counter 1,
+#   booking unsafe-A). B's UPDATE sets reserved_seats = 0 + 1 = 1 from its stale variable, which is a legal value
+#   (1 <= capacity 1), so the CHECK passes and B's INSERT adds a second booking: 2 bookings, counter 1.
+A>  \set trip_id T-LAST
+A>  \set request_id unsafe-A
+A>  \set passenger_id passenger-A
+A>  BEGIN ISOLATION LEVEL READ COMMITTED;
+A|  BEGIN
+A>  \i /lab/sql/unsafe-read.sql
+A|  Observed reserved_seats=0; can_book=t
+B>  \set trip_id T-LAST
+B>  \set request_id unsafe-B
+B>  \set passenger_id passenger-B
+B>  BEGIN ISOLATION LEVEL READ COMMITTED;
+B|  BEGIN
+B>  \i /lab/sql/unsafe-read.sql
+B|  Observed reserved_seats=0; can_book=t
+#   Both sessions have read before either writes. Now A writes and commits, then B.
+A>  \i /lab/sql/unsafe-write.sql
+A|  UPDATE 1
+A|   id 
+A|  ----
+A|    1
+A|  (1 row)
+A|  
+A|  INSERT 0 1
+A>  COMMIT;
+A|  COMMIT
+B>  \i /lab/sql/unsafe-write.sql
+B|  UPDATE 1
+B|   id 
+B|  ----
+B|    2
+B|  (1 row)
+B|  
+B|  INSERT 0 1
+B>  COMMIT;
+B|  COMMIT
+DB  committed state (after the race)
+DB|      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+DB| -------------+-----------+----------+----------------+---------------+--------------
+DB|  T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+DB|  T-LAST      | Scheduled |        1 |              1 |             2 | f
+DB|  T-OTHER     | Scheduled |        2 |              0 |             0 | t
+DB|  T-TWO       | Scheduled |        2 |              0 |             0 | t
+DB| (4 rows)
+DB|  id | request_id | passenger_id | trip_id 
+DB| ----+------------+--------------+---------
+DB|   1 | unsafe-A   | passenger-A  | T-LAST
+DB|   2 | unsafe-B   | passenger-B  | T-LAST
+DB| (2 rows)

@@ -1,0 +1,39 @@
+#   === 03a-row-lock-c-other-trip row lock (SELECT ... FOR UPDATE): A holds T-LAST open, B books T-OTHER
+#   function under test: sql/variants/03a-row-lock.sql
+#   backend pids: A=6903 B=6910
+#   PREDICTION: B does NOT wait. A's FOR UPDATE locks only the T-LAST row; T-OTHER is a different row. Both commit,
+#   T-LAST counter 1 and T-OTHER counter 1.
+A>  BEGIN ISOLATION LEVEL READ COMMITTED;
+A|  BEGIN
+A>  SELECT lab09.book('request-A', 'passenger-A', 'T-LAST');
+A|   book 
+A|  ------
+A|      1
+A|  (1 row)
+A|  
+B>  BEGIN ISOLATION LEVEL READ COMMITTED;
+B|  BEGIN
+B>  SELECT lab09.book('request-B', 'passenger-B', 'T-OTHER');
+B|   book 
+B|  ------
+B|      2
+B|  (1 row)
+B|  
+#   B on T-OTHER: done
+A>  COMMIT;
+A|  COMMIT
+B>  COMMIT;
+B|  COMMIT
+DB  committed state (both committed)
+DB|      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+DB| -------------+-----------+----------+----------------+---------------+--------------
+DB|  T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+DB|  T-LAST      | Scheduled |        1 |              1 |             1 | t
+DB|  T-OTHER     | Scheduled |        2 |              1 |             1 | t
+DB|  T-TWO       | Scheduled |        2 |              0 |             0 | t
+DB| (4 rows)
+DB|  id | request_id | passenger_id | trip_id 
+DB| ----+------------+--------------+---------
+DB|   1 | request-A  | passenger-A  | T-LAST
+DB|   2 | request-B  | passenger-B  | T-OTHER
+DB| (2 rows)

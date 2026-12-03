@@ -87,7 +87,25 @@ services:
     volumes:
       - lab08data:/var/lib/postgresql/data
       - ./lecture08:/lab:ro
+  # Lecture 9 (the last seat: concurrency). Own database; `reset` recreates only schema lab09.
+  # Start with: docker compose up -d --wait postgres-l09
+  postgres-l09:
+    profiles: ["lecture09"]
+    image: postgres:17
+    environment:
+      POSTGRES_DB: mobility_l09
+      POSTGRES_USER: mobility
+      POSTGRES_PASSWORD: mobility
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mobility -d mobility_l09"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - lab09data:/var/lib/postgresql/data
+      - ./lecture09:/lab:ro
 volumes:
+  lab09data:
   lab08data:
   lab07data:
   mobility-mongo:

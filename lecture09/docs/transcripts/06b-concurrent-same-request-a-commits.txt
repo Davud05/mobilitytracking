@@ -1,0 +1,40 @@
+#   === 06b-concurrent-same-request-a-commits task 6.2: same request on T-TWO from A and B, A commits
+#   function under test: sql/variants/06-final-idempotent-conditional.sql
+#   backend pids: A=8053 B=8060
+#   PREDICTION: A inserts booking row 'repeat-A' and takes the trip row lock (transaction open). B's INSERT ... ON CONFLICT hits the unique
+#   index entry of A's uncommitted row and WAITS for A (Lock/transactionid). After A's COMMIT the conflict is real: DO NOTHING, B reads A's
+#   booking and returns A's ID. One booking, counter 1 (not 2).
+A>  BEGIN ISOLATION LEVEL READ COMMITTED;
+A|  BEGIN
+A>  SELECT lab09.book('repeat-A', 'passenger-A', 'T-TWO');
+A|   book 
+A|  ------
+A|      1
+A|  (1 row)
+A|  
+B>  BEGIN ISOLATION LEVEL READ COMMITTED;
+B|  BEGIN
+B>  SELECT lab09.book('repeat-A', 'passenger-A', 'T-TWO');
+B~  WAITING after 1522 ms: Lock/transactionid blocked_by={A} lock=transactionid(ShareLock)
+A>  COMMIT;
+A|  COMMIT
+B~  UNBLOCKED, step finished after 1539 ms in total
+B|   book 
+B|  ------
+B|      1
+B|  (1 row)
+B|  
+B>  COMMIT;
+B|  COMMIT
+DB  committed state (A committed, B replayed)
+DB|      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+DB| -------------+-----------+----------+----------------+---------------+--------------
+DB|  T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+DB|  T-LAST      | Scheduled |        1 |              0 |             0 | t
+DB|  T-OTHER     | Scheduled |        2 |              0 |             0 | t
+DB|  T-TWO       | Scheduled |        2 |              1 |             1 | t
+DB| (4 rows)
+DB|  id | request_id | passenger_id | trip_id 
+DB| ----+------------+--------------+---------
+DB|   1 | repeat-A   | passenger-A  | T-TWO
+DB| (1 row)

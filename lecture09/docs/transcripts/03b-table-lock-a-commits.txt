@@ -1,0 +1,37 @@
+#   === 03b-table-lock-a-commits table lock (LOCK TABLE ... EXCLUSIVE): A books T-LAST, B books T-LAST, A commits
+#   function under test: sql/variants/03b-table-lock.sql
+#   backend pids: A=6954 B=6961
+#   PREDICTION: B waits as long as A's transaction is open (the lock is taken before the capacity is read). After A's COMMIT
+#   B reads reserved_seats = 1 = capacity and is rejected with ZB003. Final: 1 booking (A), counter 1.
+A>  BEGIN ISOLATION LEVEL READ COMMITTED;
+A|  BEGIN
+A>  SELECT lab09.book('request-A', 'passenger-A', 'T-LAST');
+A|   book 
+A|  ------
+A|      1
+A|  (1 row)
+A|  
+B>  BEGIN ISOLATION LEVEL READ COMMITTED;
+B|  BEGIN
+B>  SELECT lab09.book('request-B', 'passenger-B', 'T-LAST');
+B~  WAITING after 1524 ms: Lock/relation blocked_by={A} lock=relation(ExclusiveLock)
+A>  COMMIT;
+A|  COMMIT
+B~  UNBLOCKED, step finished after 1539 ms in total
+B|  ERROR:  ZB003: Trip T-LAST is full
+B|  CONTEXT:  PL/pgSQL function lab09.book(text,text,text) line 15 at RAISE
+B|  LOCATION:  exec_stmt_raise, pl_exec.c:3913
+B>  ROLLBACK;
+B|  ROLLBACK
+DB  committed state (A committed, B rejected)
+DB|      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+DB| -------------+-----------+----------+----------------+---------------+--------------
+DB|  T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+DB|  T-LAST      | Scheduled |        1 |              1 |             1 | t
+DB|  T-OTHER     | Scheduled |        2 |              0 |             0 | t
+DB|  T-TWO       | Scheduled |        2 |              0 |             0 | t
+DB| (4 rows)
+DB|  id | request_id | passenger_id | trip_id 
+DB| ----+------------+--------------+---------
+DB|   1 | request-A  | passenger-A  | T-LAST
+DB| (1 row)

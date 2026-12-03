@@ -1,0 +1,49 @@
+#   === 03c-d-advisory-unsafe-path advisory lock: B ignores the convention (supplied unsafe scripts)
+#   function under test: sql/variants/03c-advisory-lock.sql
+#   backend pids: A=7278 B=7285
+#   PREDICTION: A books T-LAST through the function (advisory lock + row update, transaction open). B runs the unsafe read: it is NOT
+#   blocked (plain reads never wait) and sees reserved_seats = 0 (A uncommitted). B's unsafe UPDATE has no advisory lock to wait for, but it
+#   must update the same ROW, which A has locked by its own UPDATE: B waits on a ROW lock (transactionid), not on the advisory lock.
+#   After A commits B writes 0 + 1 = 1 and inserts a second booking: the advisory lock did not protect against code that ignores it.
+A>  BEGIN ISOLATION LEVEL READ COMMITTED;
+A|  BEGIN
+A>  SELECT lab09.book('request-A', 'passenger-A', 'T-LAST');
+A|   book 
+A|  ------
+A|      1
+A|  (1 row)
+A|  
+B>  \set trip_id T-LAST
+B>  \set request_id unsafe-B
+B>  \set passenger_id passenger-B
+B>  BEGIN ISOLATION LEVEL READ COMMITTED;
+B|  BEGIN
+B>  \i /lab/sql/unsafe-read.sql
+B|  Observed reserved_seats=0; can_book=t
+B>  \i /lab/sql/unsafe-write.sql
+B~  WAITING after 1525 ms: Lock/transactionid blocked_by={A} lock=transactionid(ShareLock)
+A>  COMMIT;
+A|  COMMIT
+B~  UNBLOCKED, step finished after 1539 ms in total
+B|  UPDATE 1
+B|   id 
+B|  ----
+B|    2
+B|  (1 row)
+B|  
+B|  INSERT 0 1
+B>  COMMIT;
+B|  COMMIT
+DB  committed state (B ignored the advisory-lock convention)
+DB|      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+DB| -------------+-----------+----------+----------------+---------------+--------------
+DB|  T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+DB|  T-LAST      | Scheduled |        1 |              1 |             2 | f
+DB|  T-OTHER     | Scheduled |        2 |              0 |             0 | t
+DB|  T-TWO       | Scheduled |        2 |              0 |             0 | t
+DB| (4 rows)
+DB|  id | request_id | passenger_id | trip_id 
+DB| ----+------------+--------------+---------
+DB|   1 | request-A  | passenger-A  | T-LAST
+DB|   2 | unsafe-B   | passenger-B  | T-LAST
+DB| (2 rows)

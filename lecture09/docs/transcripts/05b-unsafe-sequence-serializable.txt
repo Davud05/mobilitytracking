@@ -1,0 +1,63 @@
+#   === 05b-unsafe-sequence-serializable task 5: supplied unsafe sequence at SERIALIZABLE
+#   function under test: sql/book.sql as committed
+#   backend pids: A=7734 B=7748
+#   PREDICTION: both snapshots are taken at their first statement (the unsafe read, can_book = t for both). A writes and commits.
+#   B's UPDATE targets the row that A changed and committed AFTER B's snapshot. Under SERIALIZABLE PostgreSQL does not re-read the new
+#   version as READ COMMITTED does: it raises 40001 'could not serialize access due to concurrent update'. B's INSERT is never executed
+#   (25P02). After ROLLBACK, a NEW transaction reads reserved_seats = 1 / can_book = f and writes nothing. Final: 1 booking, counter 1.
+A>  \set trip_id T-LAST
+A>  \set request_id unsafe-A
+A>  \set passenger_id passenger-A
+A>  BEGIN ISOLATION LEVEL SERIALIZABLE;
+A|  BEGIN
+A>  \i /lab/sql/unsafe-read.sql
+A|  Observed reserved_seats=0; can_book=t
+B>  \set trip_id T-LAST
+B>  \set request_id unsafe-B
+B>  \set passenger_id passenger-B
+B>  BEGIN ISOLATION LEVEL SERIALIZABLE;
+B|  BEGIN
+B>  \i /lab/sql/unsafe-read.sql
+B|  Observed reserved_seats=0; can_book=t
+A>  \i /lab/sql/unsafe-write.sql
+A|  UPDATE 1
+A|   id 
+A|  ----
+A|    1
+A|  (1 row)
+A|  
+A|  INSERT 0 1
+A>  COMMIT;
+A|  COMMIT
+B>  \i /lab/sql/unsafe-write.sql
+B|  psql:/lab/sql/unsafe-write.sql:6: ERROR:  40001: could not serialize access due to concurrent update
+B|  LOCATION:  ExecUpdate, nodeModifyTable.c:2423
+B|  psql:/lab/sql/unsafe-write.sql:10: ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block
+B|  LOCATION:  exec_simple_query, postgres.c:1141
+B>  COMMIT;
+B|  ROLLBACK
+#   Retrying only the failed statement is useless: the transaction is aborted. Roll back and start again from the availability check.
+B>  ROLLBACK;
+B|  WARNING:  25P01: there is no transaction in progress
+B|  LOCATION:  UserAbortTransactionBlock, xact.c:4244
+B|  ROLLBACK
+B>  BEGIN ISOLATION LEVEL SERIALIZABLE;
+B|  BEGIN
+B>  \i /lab/sql/unsafe-read.sql
+B|  Observed reserved_seats=1; can_book=f
+B>  \i /lab/sql/unsafe-write.sql
+B|  The read found no available seat. No booking was written.
+B>  COMMIT;
+B|  COMMIT
+DB  committed state (after the retry)
+DB|      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+DB| -------------+-----------+----------+----------------+---------------+--------------
+DB|  T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+DB|  T-LAST      | Scheduled |        1 |              1 |             1 | t
+DB|  T-OTHER     | Scheduled |        2 |              0 |             0 | t
+DB|  T-TWO       | Scheduled |        2 |              0 |             0 | t
+DB| (4 rows)
+DB|  id | request_id | passenger_id | trip_id 
+DB| ----+------------+--------------+---------
+DB|   1 | unsafe-A   | passenger-A  | T-LAST
+DB| (1 row)

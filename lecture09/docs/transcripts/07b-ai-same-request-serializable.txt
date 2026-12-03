@@ -1,0 +1,56 @@
+#   === 07b-ai-same-request-serializable task 7: AI case, same request 'repeat-last' from A and B at SERIALIZABLE
+#   function under test: sql/book.sql as committed
+#   backend pids: A=8429 B=8436
+#   MY PREDICTION (written before running, independent of the AI's): the sequence is runnable as proposed. B's first statement is the
+#   function call, so its snapshot is taken before A commits and cannot see A's booking row. B's INSERT ... ON CONFLICT waits for A.
+#   After A's COMMIT the conflicting row exists but is invisible to B's snapshot, so PostgreSQL does not run DO NOTHING; it raises 40001
+#   'could not serialize access due to concurrent update'. Roll back, retry in a new transaction: the INSERT conflicts with a now-visible row,
+#   DO NOTHING, same passenger and trip -> returns ID 1 although T-LAST is full. Final: 1 booking (ID 1), T-LAST counter 1, others 0.
+#   At SERIALIZABLE I expect the same 40001 at the same place.
+A>  BEGIN ISOLATION LEVEL SERIALIZABLE;
+A|  BEGIN
+A>  SELECT lab09.book('repeat-last', 'passenger-A', 'T-LAST');
+A|   book 
+A|  ------
+A|      1
+A|  (1 row)
+A|  
+B>  BEGIN ISOLATION LEVEL SERIALIZABLE;
+B|  BEGIN
+B>  SELECT lab09.book('repeat-last', 'passenger-A', 'T-LAST');
+B~  WAITING after 1523 ms: Lock/transactionid blocked_by={A} lock=transactionid(ShareLock)
+#   B after step 4: waiting
+A>  COMMIT;
+A|  COMMIT
+B~  UNBLOCKED, step finished after 1538 ms in total
+B|  ERROR:  40001: could not serialize access due to concurrent update
+B|  CONTEXT:  SQL statement "INSERT INTO lab09.bookings (request_id, passenger_id, trip_id)
+B|      VALUES (p_request_id, p_passenger_id, p_trip_id)
+B|      ON CONFLICT (request_id) DO NOTHING
+B|      RETURNING id"
+B|  PL/pgSQL function lab09.book(text,text,text) line 16 at SQL statement
+B|  LOCATION:  ExecCheckTupleVisible, nodeModifyTable.c:334
+B>  ROLLBACK;
+B|  ROLLBACK
+B>  BEGIN ISOLATION LEVEL SERIALIZABLE;
+B|  BEGIN
+B>  SELECT lab09.book('repeat-last', 'passenger-A', 'T-LAST');
+B|   book 
+B|  ------
+B|      1
+B|  (1 row)
+B|  
+B>  COMMIT;
+B|  COMMIT
+DB  committed state (after the retry)
+DB|      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+DB| -------------+-----------+----------+----------------+---------------+--------------
+DB|  T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+DB|  T-LAST      | Scheduled |        1 |              1 |             1 | t
+DB|  T-OTHER     | Scheduled |        2 |              0 |             0 | t
+DB|  T-TWO       | Scheduled |        2 |              0 |             0 | t
+DB| (4 rows)
+DB|  id | request_id  | passenger_id | trip_id 
+DB| ----+-------------+--------------+---------
+DB|   1 | repeat-last | passenger-A  | T-LAST
+DB| (1 row)

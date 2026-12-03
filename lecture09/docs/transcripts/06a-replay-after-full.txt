@@ -1,0 +1,33 @@
+#   === 06a-replay-after-full task 6.1: commit a booking for T-LAST, repeat the same request
+#   function under test: sql/variants/06-final-idempotent-conditional.sql
+#   backend pids: A=8001 B=8008
+#   PREDICTION: first call returns booking ID 1. Second call, same request ID / passenger / trip, although T-LAST is now full: returns ID 1 again
+#   (no exception, no new seat). A different request ID for the full trip is still rejected (ZB003). Final: 1 booking, counter 1.
+A>  SELECT lab09.book('repeat-1', 'passenger-A', 'T-LAST');
+A|   book 
+A|  ------
+A|      1
+A|  (1 row)
+A|  
+A>  SELECT lab09.book('repeat-1', 'passenger-A', 'T-LAST');
+A|   book 
+A|  ------
+A|      1
+A|  (1 row)
+A|  
+A>  SELECT lab09.book('other-request', 'passenger-B', 'T-LAST');
+A|  ERROR:  ZB003: Trip T-LAST is full
+A|  CONTEXT:  PL/pgSQL function lab09.book(text,text,text) line 45 at RAISE
+A|  LOCATION:  exec_stmt_raise, pl_exec.c:3913
+DB  committed state (after replay)
+DB|      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+DB| -------------+-----------+----------+----------------+---------------+--------------
+DB|  T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+DB|  T-LAST      | Scheduled |        1 |              1 |             1 | t
+DB|  T-OTHER     | Scheduled |        2 |              0 |             0 | t
+DB|  T-TWO       | Scheduled |        2 |              0 |             0 | t
+DB| (4 rows)
+DB|  id | request_id | passenger_id | trip_id 
+DB| ----+------------+--------------+---------
+DB|   1 | repeat-1   | passenger-A  | T-LAST
+DB| (1 row)

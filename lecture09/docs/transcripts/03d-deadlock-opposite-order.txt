@@ -1,0 +1,44 @@
+#   === 03d-deadlock-opposite-order deadlock: A locks T-LAST then T-OTHER, B locks T-OTHER then T-LAST
+#   function under test: sql/book.sql as committed
+#   backend pids: A=7381 B=7388
+#   PREDICTION: A holds T-LAST, B holds T-OTHER. A asks for T-OTHER and waits for B; B asks for T-LAST and would wait for A: a cycle.
+#   After deadlock_timeout (1 s) PostgreSQL aborts ONE of them with 40P01 and the other continues once the victim rolled back.
+A>  BEGIN;
+A|  BEGIN
+A>  SELECT id FROM lab09.trips WHERE id = 'T-LAST' FOR UPDATE;
+A|     id   
+A|  --------
+A|   T-LAST
+A|  (1 row)
+A|  
+B>  BEGIN;
+B|  BEGIN
+B>  SELECT id FROM lab09.trips WHERE id = 'T-OTHER' FOR UPDATE;
+B|     id    
+B|  ---------
+B|   T-OTHER
+B|  (1 row)
+B|  
+A>  SELECT id FROM lab09.trips WHERE id = 'T-OTHER' FOR UPDATE;
+A~  WAITING after 420 ms: Lock/transactionid blocked_by={B} lock=transactionid(ShareLock)
+B>  SELECT id FROM lab09.trips WHERE id = 'T-LAST' FOR UPDATE;
+B|     id   
+B|  --------
+B|   T-LAST
+B|  (1 row)
+B|  
+A~  UNBLOCKED, step finished after 1017 ms in total
+A|  ERROR:  40P01: deadlock detected
+A|  DETAIL:  Process 7381 waits for ShareLock on transaction 1725; blocked by process 7388.
+A|  Process 7388 waits for ShareLock on transaction 1724; blocked by process 7381.
+A|  HINT:  See server log for query details.
+A|  CONTEXT:  while locking tuple (0,4) in relation "trips"
+A|  LOCATION:  DeadLockReport, deadlock.c:1130
+#   Deadlock victim: A
+#   CORRECTION to the prediction above: the survivor did not have to wait for the victim's ROLLBACK. The error aborts the victim's
+#   transaction at once and releases its locks; ROLLBACK is only the formal end of the aborted block. The victim is the session whose
+#   deadlock_timeout expired first (the one that had waited longest), not necessarily the one that closed the cycle.
+A>  ROLLBACK;
+A|  ROLLBACK
+B>  ROLLBACK;
+B|  ROLLBACK

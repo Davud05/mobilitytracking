@@ -1,0 +1,54 @@
+#   === 01c-unsafe-increment-separate-commit task 1: same race, B runs without BEGIN (the INSERT commits separately)
+#   function under test: sql/book.sql as committed
+#   backend pids: A=6543 B=6550
+#   PREDICTION: B's UPDATE fails exactly as before (23514), but because B has no transaction around the two statements,
+#   its INSERT is a statement of its own and commits. Result: 2 bookings, counter 1. The CHECK protected the counter's
+#   range, not the agreement between counter and booking rows.
+A>  \set trip_id T-LAST
+A>  \set request_id unsafe-A
+A>  \set passenger_id passenger-A
+A>  BEGIN ISOLATION LEVEL READ COMMITTED;
+A|  BEGIN
+A>  \i /lab/sql/unsafe-read.sql
+A|  Observed reserved_seats=0; can_book=t
+B>  \set trip_id T-LAST
+B>  \set request_id unsafe-B
+B>  \set passenger_id passenger-B
+B>  \i /lab/sql/unsafe-read.sql
+B|  Observed reserved_seats=0; can_book=t
+A>  \i /lab/sql/variants/01-unsafe-increment-write.sql
+A|  UPDATE 1
+A|   id 
+A|  ----
+A|    1
+A|  (1 row)
+A|  
+A|  INSERT 0 1
+A>  COMMIT;
+A|  COMMIT
+B>  \i /lab/sql/variants/01-unsafe-increment-write.sql
+B|  psql:/lab/sql/variants/01-unsafe-increment-write.sql:9: ERROR:  23514: new row for relation "trips" violates check constraint "trips_check"
+B|  DETAIL:  Failing row contains (T-LAST, Scheduled, 1, 2).
+B|  SCHEMA NAME:  lab09
+B|  TABLE NAME:  trips
+B|  CONSTRAINT NAME:  trips_check
+B|  LOCATION:  ExecConstraints, execMain.c:2090
+B|   id 
+B|  ----
+B|    2
+B|  (1 row)
+B|  
+B|  INSERT 0 1
+DB  committed state (B had no transaction)
+DB|      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+DB| -------------+-----------+----------+----------------+---------------+--------------
+DB|  T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+DB|  T-LAST      | Scheduled |        1 |              1 |             2 | f
+DB|  T-OTHER     | Scheduled |        2 |              0 |             0 | t
+DB|  T-TWO       | Scheduled |        2 |              0 |             0 | t
+DB| (4 rows)
+DB|  id | request_id | passenger_id | trip_id 
+DB| ----+------------+--------------+---------
+DB|   1 | unsafe-A   | passenger-A  | T-LAST
+DB|   2 | unsafe-B   | passenger-B  | T-LAST
+DB| (2 rows)

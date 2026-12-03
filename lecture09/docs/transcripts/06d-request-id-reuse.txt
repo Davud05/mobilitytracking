@@ -1,0 +1,30 @@
+#   === 06d-request-id-reuse task 6.3: reuse a successful request ID with another passenger, then another trip
+#   function under test: sql/variants/06-final-idempotent-conditional.sql
+#   backend pids: A=8161 B=8168
+#   PREDICTION: both attempts raise ZB004 and change nothing: the original booking (repeat-1 / passenger-A / T-TWO) and both counters stay.
+A>  SELECT lab09.book('repeat-1', 'passenger-A', 'T-TWO');
+A|   book 
+A|  ------
+A|      1
+A|  (1 row)
+A|  
+A>  SELECT lab09.book('repeat-1', 'passenger-B', 'T-TWO');
+A|  ERROR:  ZB004: Request repeat-1 was already used for a different booking
+A|  CONTEXT:  PL/pgSQL function lab09.book(text,text,text) line 30 at RAISE
+A|  LOCATION:  exec_stmt_raise, pl_exec.c:3913
+A>  SELECT lab09.book('repeat-1', 'passenger-A', 'T-OTHER');
+A|  ERROR:  ZB004: Request repeat-1 was already used for a different booking
+A|  CONTEXT:  PL/pgSQL function lab09.book(text,text,text) line 30 at RAISE
+A|  LOCATION:  exec_stmt_raise, pl_exec.c:3913
+DB  committed state (only the original booking exists)
+DB|      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+DB| -------------+-----------+----------+----------------+---------------+--------------
+DB|  T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+DB|  T-LAST      | Scheduled |        1 |              0 |             0 | t
+DB|  T-OTHER     | Scheduled |        2 |              0 |             0 | t
+DB|  T-TWO       | Scheduled |        2 |              1 |             1 | t
+DB| (4 rows)
+DB|  id | request_id | passenger_id | trip_id 
+DB| ----+------------+--------------+---------
+DB|   1 | repeat-1   | passenger-A  | T-TWO
+DB| (1 row)

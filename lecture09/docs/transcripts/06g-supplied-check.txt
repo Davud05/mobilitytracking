@@ -1,0 +1,10 @@
+docker compose exec -T postgres-l09 bash /lab/run.sh reset ; ... check
+Checking the booking function in one session. Concurrent cases are in README.md.
+BEGIN
+SET
+TRUNCATE TABLE
+UPDATE 4
+CREATE FUNCTION
+DO
+ROLLBACK
+Single-session checks passed. Existing experiment data was restored.

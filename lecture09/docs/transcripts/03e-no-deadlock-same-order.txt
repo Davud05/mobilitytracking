@@ -1,0 +1,39 @@
+#   === 03e-no-deadlock-same-order same two rows, both sessions lock T-LAST first, then T-OTHER
+#   function under test: sql/book.sql as committed
+#   backend pids: A=7417 B=7424
+#   PREDICTION: B waits at its first statement (T-LAST held by A) and never holds a row A needs, so there is no cycle: A finishes,
+#   B continues. No error.
+A>  BEGIN;
+A|  BEGIN
+A>  SELECT id FROM lab09.trips WHERE id = 'T-LAST' FOR UPDATE;
+A|     id   
+A|  --------
+A|   T-LAST
+A|  (1 row)
+A|  
+B>  BEGIN;
+B|  BEGIN
+B>  SELECT id FROM lab09.trips WHERE id = 'T-LAST' FOR UPDATE;
+B~  WAITING after 1529 ms: Lock/transactionid blocked_by={A} lock=transactionid(ShareLock)
+A>  SELECT id FROM lab09.trips WHERE id = 'T-OTHER' FOR UPDATE;
+A|     id    
+A|  ---------
+A|   T-OTHER
+A|  (1 row)
+A|  
+A>  COMMIT;
+A|  COMMIT
+B~  UNBLOCKED, step finished after 1560 ms in total
+B|     id   
+B|  --------
+B|   T-LAST
+B|  (1 row)
+B|  
+B>  SELECT id FROM lab09.trips WHERE id = 'T-OTHER' FOR UPDATE;
+B|     id    
+B|  ---------
+B|   T-OTHER
+B|  (1 row)
+B|  
+B>  COMMIT;
+B|  COMMIT

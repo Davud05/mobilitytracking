@@ -1,0 +1,51 @@
+#   === 05c-write-skew-repeatable-read task 5: write skew, rule 'one booking per passenger', REPEATABLE READ
+#   function under test: sql/variants/06-final-idempotent-conditional.sql
+#   backend pids: A=7785 B=7800
+#   PREDICTION: both sessions count passenger-W's bookings = 0 in their snapshot, then A books T-TWO and B books T-OTHER. They write
+#   different rows, so there is no write-write conflict and REPEATABLE READ lets both commit: passenger-W ends with TWO bookings and the rule
+#   is broken, although every trip counter is correct.
+A>  BEGIN ISOLATION LEVEL REPEATABLE READ;
+A|  BEGIN
+A>  SELECT count(*) AS existing_bookings FROM lab09.bookings WHERE passenger_id = 'passenger-W';
+A|   existing_bookings 
+A|  -------------------
+A|                   0
+A|  (1 row)
+A|  
+B>  BEGIN ISOLATION LEVEL REPEATABLE READ;
+B|  BEGIN
+B>  SELECT count(*) AS existing_bookings FROM lab09.bookings WHERE passenger_id = 'passenger-W';
+B|   existing_bookings 
+B|  -------------------
+B|                   0
+B|  (1 row)
+B|  
+A>  SELECT lab09.book('skew-A', 'passenger-W', 'T-TWO');
+A|   book 
+A|  ------
+A|      1
+A|  (1 row)
+A|  
+B>  SELECT lab09.book('skew-B', 'passenger-W', 'T-OTHER');
+B|   book 
+B|  ------
+B|      2
+B|  (1 row)
+B|  
+A>  COMMIT;
+A|  COMMIT
+B>  COMMIT;
+B|  COMMIT
+DB  committed state (after the write-skew race)
+DB|      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+DB| -------------+-----------+----------+----------------+---------------+--------------
+DB|  T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+DB|  T-LAST      | Scheduled |        1 |              0 |             0 | t
+DB|  T-OTHER     | Scheduled |        2 |              1 |             1 | t
+DB|  T-TWO       | Scheduled |        2 |              1 |             1 | t
+DB| (4 rows)
+DB|  id | request_id | passenger_id | trip_id 
+DB| ----+------------+--------------+---------
+DB|   1 | skew-A     | passenger-W  | T-TWO
+DB|   2 | skew-B     | passenger-W  | T-OTHER
+DB| (2 rows)

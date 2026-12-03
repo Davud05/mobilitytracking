@@ -1,0 +1,139 @@
+Review this PostgreSQL 17 booking function for concurrency and repeated-request errors.
+
+Context: a transport ticketing lab. lab09.book(request_id, passenger_id, trip_id) must (1) give the last seat of a trip to only one passenger when sessions overlap, (2) return the ORIGINAL booking ID when the same request is repeated (even if the trip is now full or cancelled), (3) reject an existing request ID used for a different passenger or trip, and (4) leave neither a booking nor a counter change behind when it rejects. The function runs inside the caller's transaction and never commits. Applications call it at READ COMMITTED, and I also considered REPEATABLE READ / SERIALIZABLE with a client retry loop on SQLSTATE 40001.
+
+Schema:
+
+DROP SCHEMA IF EXISTS lab09 CASCADE;
+CREATE SCHEMA lab09;
+
+CREATE TABLE lab09.trips (
+    id text PRIMARY KEY,
+    status text NOT NULL CHECK (status IN ('Scheduled', 'Cancelled')),
+    capacity integer NOT NULL CHECK (capacity > 0),
+    reserved_seats integer NOT NULL DEFAULT 0,
+    CHECK (reserved_seats >= 0 AND reserved_seats <= capacity)
+);
+
+CREATE TABLE lab09.bookings (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    request_id text NOT NULL UNIQUE CHECK (length(request_id) > 0),
+    passenger_id text NOT NULL CHECK (length(passenger_id) > 0),
+    trip_id text NOT NULL REFERENCES lab09.trips(id),
+    booked_at timestamptz NOT NULL DEFAULT now()
+);
+
+INSERT INTO lab09.trips (id, status, capacity) VALUES
+    ('T-LAST', 'Scheduled', 1),
+    ('T-TWO', 'Scheduled', 2),
+    ('T-CANCELLED', 'Cancelled', 1),
+    ('T-OTHER', 'Scheduled', 2);
+
+
+
+Function:
+-- FINAL implementation (identical to sql/book.sql): conditional update + request-ID handling.
+--
+-- 1. The UNIQUE constraint on request_id is the arbiter of repeated requests. The booking row is
+--    inserted first with ON CONFLICT (request_id) DO NOTHING. If another transaction has the same
+--    request ID but has not finished, this INSERT waits for it. Afterwards either our row exists
+--    (we are the first) or the conflict is a committed booking: then it is a replay (same passenger
+--    and trip: return the original ID, no new seat, even if the trip is now full or cancelled) or a
+--    reuse of the ID for something else (rejected, ZB004).
+-- 2. Capacity is decided by ONE conditional UPDATE ... WHERE status = 'Scheduled' AND
+--    reserved_seats < capacity. It locks the trip row, so overlapping bookings of the same trip queue
+--    up, and after the wait PostgreSQL re-checks the WHERE clause against the committed row, so the
+--    last seat can be given away only once.
+-- 3. Any rejection raises an exception. That aborts the statement and with it the booking row
+--    inserted in step 1 (and the caller's transaction, which must ROLLBACK or use a savepoint), so a
+--    rejected request leaves neither a booking nor a counter change behind.
+-- The function never COMMITs; it runs inside the caller's transaction.
+--
+-- SQLSTATEs: 22023 missing argument, ZB001 trip does not exist, ZB002 trip cancelled, ZB003 trip full,
+--            ZB004 request ID already used for a different passenger or trip.
+-- Under REPEATABLE READ / SERIALIZABLE PostgreSQL may raise 40001; the caller must retry the whole
+-- transaction (see docs/evidence.md, task 5).
+CREATE OR REPLACE FUNCTION lab09.book(
+    p_request_id text,
+    p_passenger_id text,
+    p_trip_id text
+)
+RETURNS bigint
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_booking_id bigint;
+    v_existing   lab09.bookings%ROWTYPE;
+    v_status     text;
+BEGIN
+    IF coalesce(p_request_id, '') = '' OR coalesce(p_passenger_id, '') = '' OR p_trip_id IS NULL THEN
+        RAISE EXCEPTION 'Request ID, passenger and trip are required' USING ERRCODE = '22023';
+    END IF;
+
+    -- A replay can only name a trip that exists (foreign key), so this is safe before the claim.
+    IF NOT EXISTS (SELECT FROM lab09.trips WHERE id = p_trip_id) THEN
+        RAISE EXCEPTION 'Trip % does not exist', p_trip_id USING ERRCODE = 'ZB001';
+    END IF;
+
+    INSERT INTO lab09.bookings (request_id, passenger_id, trip_id)
+    VALUES (p_request_id, p_passenger_id, p_trip_id)
+    ON CONFLICT (request_id) DO NOTHING
+    RETURNING id INTO v_booking_id;
+
+    IF v_booking_id IS NULL THEN
+        SELECT * INTO v_existing FROM lab09.bookings WHERE request_id = p_request_id;
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'Request % vanished while being checked; retry', p_request_id
+                USING ERRCODE = '40001';
+        END IF;
+        IF v_existing.passenger_id = p_passenger_id AND v_existing.trip_id = p_trip_id THEN
+            RETURN v_existing.id;
+        END IF;
+        RAISE EXCEPTION 'Request % was already used for a different booking', p_request_id
+            USING ERRCODE = 'ZB004';
+    END IF;
+
+    UPDATE lab09.trips
+    SET reserved_seats = reserved_seats + 1
+    WHERE id = p_trip_id
+      AND status = 'Scheduled'
+      AND reserved_seats < capacity;
+
+    IF NOT FOUND THEN
+        SELECT status INTO v_status FROM lab09.trips WHERE id = p_trip_id;
+        IF v_status <> 'Scheduled' THEN
+            RAISE EXCEPTION 'Trip % is %', p_trip_id, v_status USING ERRCODE = 'ZB002';
+        END IF;
+        RAISE EXCEPTION 'Trip % is full', p_trip_id USING ERRCODE = 'ZB003';
+    END IF;
+
+    RETURN v_booking_id;
+END;
+$$;
+
+
+Here is one two-session experiment, including statement order and actual output (A and B are two psql sessions; B's call blocked until A committed):
+A>  BEGIN ISOLATION LEVEL READ COMMITTED;
+A|  BEGIN
+A>  SELECT lab09.book('repeat-A', 'passenger-A', 'T-TWO');
+A|   book 
+A|  ------
+A|      1
+A|  (1 row)
+A|  
+B>  BEGIN ISOLATION LEVEL READ COMMITTED;
+B|  BEGIN
+B>  SELECT lab09.book('repeat-A', 'passenger-A', 'T-TWO');
+B~  WAITING after 1532 ms: Lock/transactionid blocked_by={A} lock=transactionid(ShareLock)
+A>  COMMIT;
+A|  COMMIT
+B~  UNBLOCKED, step finished after 1565 ms in total
+B|   book 
+B|  ------
+B|      1
+B|  (1 row)
+B|  
+B>  COMMIT;
+B|  COMMIT
+
+Find one case this test does not cover (a missed concurrency or retry case). Give an exact A/B schedule (statement by statement, with the isolation level) and predict the actual result, including SQLSTATE and the final contents of bookings and trips.reserved_seats. State the assumption your suggestion tests. Keep it to one case.

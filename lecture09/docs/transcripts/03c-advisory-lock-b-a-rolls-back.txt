@@ -1,0 +1,39 @@
+#   === 03c-advisory-lock-b-a-rolls-back advisory lock (pg_advisory_xact_lock(9009, key)): A books T-LAST, B books T-LAST, A rolls back
+#   function under test: sql/variants/03c-advisory-lock.sql
+#   backend pids: A=7178 B=7185
+#   PREDICTION: B waits; after A's ROLLBACK the counter is 0 again, so B succeeds (booking ID 2, A's ID 1 was consumed).
+#   Final: 1 booking (B), counter 1.
+A>  BEGIN ISOLATION LEVEL READ COMMITTED;
+A|  BEGIN
+A>  SELECT lab09.book('request-A', 'passenger-A', 'T-LAST');
+A|   book 
+A|  ------
+A|      1
+A|  (1 row)
+A|  
+B>  BEGIN ISOLATION LEVEL READ COMMITTED;
+B|  BEGIN
+B>  SELECT lab09.book('request-B', 'passenger-B', 'T-LAST');
+B~  WAITING after 1528 ms: Lock/advisory blocked_by={A} lock=advisory(ExclusiveLock)
+A>  ROLLBACK;
+A|  ROLLBACK
+B~  UNBLOCKED, step finished after 1544 ms in total
+B|   book 
+B|  ------
+B|      2
+B|  (1 row)
+B|  
+B>  COMMIT;
+B|  COMMIT
+DB  committed state (A rolled back, B committed)
+DB|      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+DB| -------------+-----------+----------+----------------+---------------+--------------
+DB|  T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+DB|  T-LAST      | Scheduled |        1 |              1 |             1 | t
+DB|  T-OTHER     | Scheduled |        2 |              0 |             0 | t
+DB|  T-TWO       | Scheduled |        2 |              0 |             0 | t
+DB| (4 rows)
+DB|  id | request_id | passenger_id | trip_id 
+DB| ----+------------+--------------+---------
+DB|   2 | request-B  | passenger-B  | T-LAST
+DB| (1 row)

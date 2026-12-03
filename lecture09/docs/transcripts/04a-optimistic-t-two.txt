@@ -1,0 +1,76 @@
+#   === 04a-optimistic-t-two task 4: T-TWO (capacity 2): both read 0, A commits, B fails, B retries
+#   function under test: sql/book.sql as committed
+#   backend pids: A=7461 B=7468
+#   PREDICTION: both read reserved_seats = 0. A updates 0 -> 1 and commits. B's UPDATE needs reserved_seats = 0 but the row has 1, so it
+#   returns zero rows and (single statement) inserts no booking: 'INSERT 0 0'. The trip is NOT full (1 of 2): the check failed because the
+#   value moved, not because capacity ran out. B rolls back, reads again (1) and the retry succeeds: 2 bookings, counter 2.
+A>  \set trip_id T-TWO
+A>  \set request_id request-A
+A>  \set passenger_id passenger-A
+B>  \set trip_id T-TWO
+B>  \set request_id request-B
+B>  \set passenger_id passenger-B
+A>  BEGIN ISOLATION LEVEL READ COMMITTED;
+A|  BEGIN
+A>  \i /lab/sql/variants/04-optimistic-read.sql
+A|  Read reserved_seats = 0
+B>  BEGIN ISOLATION LEVEL READ COMMITTED;
+B|  BEGIN
+B>  \i /lab/sql/variants/04-optimistic-read.sql
+B|  Read reserved_seats = 0
+A>  \i /lab/sql/variants/04-optimistic-write.sql
+A|   booking_id 
+A|  ------------
+A|            1
+A|  (1 row)
+A|  
+A|  INSERT 0 1
+A>  COMMIT;
+A|  COMMIT
+B>  \i /lab/sql/variants/04-optimistic-write.sql
+B|   booking_id 
+B|  ------------
+B|  (0 rows)
+B|  
+B|  INSERT 0 0
+#   B affected zero rows. Is the trip full? Look at the committed state before deciding anything:
+DB  committed state (after B failed (capacity 2))
+DB|      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+DB| -------------+-----------+----------+----------------+---------------+--------------
+DB|  T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+DB|  T-LAST      | Scheduled |        1 |              0 |             0 | t
+DB|  T-OTHER     | Scheduled |        2 |              0 |             0 | t
+DB|  T-TWO       | Scheduled |        2 |              1 |             1 | t
+DB| (4 rows)
+DB|  id | request_id | passenger_id | trip_id 
+DB| ----+------------+--------------+---------
+DB|   1 | request-A  | passenger-A  | T-TWO
+DB| (1 row)
+B>  ROLLBACK;
+B|  ROLLBACK
+B>  BEGIN ISOLATION LEVEL READ COMMITTED;
+B|  BEGIN
+B>  \i /lab/sql/variants/04-optimistic-read.sql
+B|  Read reserved_seats = 1
+B>  \i /lab/sql/variants/04-optimistic-write.sql
+B|   booking_id 
+B|  ------------
+B|            2
+B|  (1 row)
+B|  
+B|  INSERT 0 1
+B>  COMMIT;
+B|  COMMIT
+DB  committed state (after B retried)
+DB|      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+DB| -------------+-----------+----------+----------------+---------------+--------------
+DB|  T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+DB|  T-LAST      | Scheduled |        1 |              0 |             0 | t
+DB|  T-OTHER     | Scheduled |        2 |              0 |             0 | t
+DB|  T-TWO       | Scheduled |        2 |              2 |             2 | t
+DB| (4 rows)
+DB|  id | request_id | passenger_id | trip_id 
+DB| ----+------------+--------------+---------
+DB|   1 | request-A  | passenger-A  | T-TWO
+DB|   2 | request-B  | passenger-B  | T-TWO
+DB| (2 rows)

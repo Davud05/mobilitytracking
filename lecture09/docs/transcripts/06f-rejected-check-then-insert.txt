@@ -1,0 +1,46 @@
+#   === 06f-rejected-check-then-insert task 6 (rejected variant): look-up before insert, same request from A and B
+#   function under test: sql/variants/06a-check-then-insert.sql
+#   backend pids: A=8270 B=8277
+#   PREDICTION: B's look-up finds nothing (A uncommitted), so it goes on to the conditional UPDATE and waits for A's row lock. After A's
+#   COMMIT the UPDATE succeeds (1 < 2) and then B's INSERT collides with A's committed booking: unique_violation 23505. B gets an ERROR
+#   instead of the original ID (and must roll back, which also undoes its counter increment). Capacity stays correct, but the replay is not idempotent
+#   under overlap: only the constraint prevented a duplicate.
+A>  BEGIN ISOLATION LEVEL READ COMMITTED;
+A|  BEGIN
+A>  SELECT lab09.book('repeat-A', 'passenger-A', 'T-TWO');
+A|   book 
+A|  ------
+A|      1
+A|  (1 row)
+A|  
+B>  BEGIN ISOLATION LEVEL READ COMMITTED;
+B|  BEGIN
+B>  SELECT lab09.book('repeat-A', 'passenger-A', 'T-TWO');
+B~  WAITING after 1519 ms: Lock/transactionid blocked_by={A} lock=transactionid(ShareLock)
+A>  COMMIT;
+A|  COMMIT
+B~  UNBLOCKED, step finished after 1534 ms in total
+B|  ERROR:  23505: duplicate key value violates unique constraint "bookings_request_id_key"
+B|  DETAIL:  Key (request_id)=(repeat-A) already exists.
+B|  CONTEXT:  SQL statement "INSERT INTO lab09.bookings (request_id, passenger_id, trip_id)
+B|      VALUES (p_request_id, p_passenger_id, p_trip_id)
+B|      RETURNING id"
+B|  PL/pgSQL function lab09.book(text,text,text) line 30 at SQL statement
+B|  SCHEMA NAME:  lab09
+B|  TABLE NAME:  bookings
+B|  CONSTRAINT NAME:  bookings_request_id_key
+B|  LOCATION:  _bt_check_unique, nbtinsert.c:666
+B>  ROLLBACK;
+B|  ROLLBACK
+DB  committed state (rejected variant: B got an error, not the original ID)
+DB|      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+DB| -------------+-----------+----------+----------------+---------------+--------------
+DB|  T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+DB|  T-LAST      | Scheduled |        1 |              0 |             0 | t
+DB|  T-OTHER     | Scheduled |        2 |              0 |             0 | t
+DB|  T-TWO       | Scheduled |        2 |              1 |             1 | t
+DB| (4 rows)
+DB|  id | request_id | passenger_id | trip_id 
+DB| ----+------------+--------------+---------
+DB|   1 | repeat-A   | passenger-A  | T-TWO
+DB| (1 row)
