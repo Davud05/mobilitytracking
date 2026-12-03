@@ -23,7 +23,7 @@ The init scripts are the lecture starter. They are not edited. Constraints and r
 
 ## Later lectures (weeks 40-47)
 
-Lectures 1-4 are the Compulsory Assignment 1 material ([review guide](#compulsory-assignment-1-review-guide)). Lectures 5-9 are the Compulsory Assignment 2 material ([review guide](#compulsory-assignment-2-review-guide)). Every later lecture has its own folder, its own database or Compose profile, and a results page. Branch `lectureN` contains lectures 5 to N.
+Lectures 1-4 are the Compulsory Assignment 1 material ([review guide](#compulsory-assignment-1-review-guide)). Lectures 5-11 are the Compulsory Assignment 2 material ([review guide](#compulsory-assignment-2-review-guide)). Every lecture from 5 on has its own folder, its own database or Compose profile, and a results page. Branch `lectureN` contains lectures 5 to N.
 
 | Lecture (week) | Topic | Work | Results |
 | --- | --- | --- | --- |
@@ -129,7 +129,7 @@ Lecture 4: migration stages and verification
 
 # Compulsory Assignment 2 review guide
 
-Submitted commit: the one in the hand-in form (tag `compulsory-assignment-2`), on branch `lecture11`. It contains all work up to `6445e55` plus this guide. Weeks 40-47 are cumulative: lectures 5-9 are the five topics below, lectures 10-11 are extra.
+Submitted commit: the one in the hand-in form (tag `compulsory-assignment-2`), on branch `lecture11`. It contains all work up to `6445e55` plus this guide. Weeks 40-47 (lectures 5-11) are cumulative and all part of this hand-in. Lectures 5-9 are the five required topics. Lectures 10 and 11 extend the same case and are listed after them.
 
 ## Setup and reset
 
@@ -152,6 +152,13 @@ Erase all lab data: `docker compose --profile lecture07 --profile lecture08 --pr
 3. **Database design, route overview.** Work: [lecture07/](lecture07/), [database/postgres/lecture07/](database/postgres/lecture07/). Access pattern and trade-offs: [docs/design.md](docs/design.md). Measurements: [docs/evidence/lecture07/README.md](docs/evidence/lecture07/README.md), [scale.txt](docs/evidence/lecture07/scale.txt), [tests.txt](docs/evidence/lecture07/tests.txt).
 4. **Query optimization, departure search.** Work: [lecture08/](lecture08/README.md) (queries and index candidates in `queries/`). Plans, measurements and the kept index: [lecture08/docs/evidence.md](lecture08/docs/evidence.md), [docs/evidence/lecture08/](docs/evidence/lecture08/README.md).
 5. **Transactions, last seat.** Work: [lecture09/sql/book.sql](lecture09/sql/book.sql) and the rejected variants in `sql/variants/`. Evidence and decision: [lecture09/docs/evidence.md](lecture09/docs/evidence.md), transcripts in [lecture09/docs/transcripts/](lecture09/docs/transcripts/), [docs/evidence/lecture09/](docs/evidence/lecture09/README.md).
+
+## Also part of the hand-in: lectures 10 and 11
+
+6. **MongoDB replica set, did the cancellation get through?** Work: [lecture10/](lecture10/README.md). Evidence: [lecture10/docs/evidence.md](lecture10/docs/evidence.md), raw output in [lecture10/docs/output/](lecture10/docs/output/), [docs/evidence/lecture10/](docs/evidence/lecture10/README.md). Setup: `bash run.sh up` in `lecture10/` (Bash terminal), full run `.\lecture10\run_experiments.ps1`.
+7. **Object versions in S3 and a report catalogue.** Work: [lecture11/](lecture11/README.md), the workflow is [ReportWorkflow.cs](lecture11/src/MobilityTicketing.Reports.Application/ReportWorkflow.cs). Evidence: [lecture11/docs/evidence.md](lecture11/docs/evidence.md), raw output in [lecture11/docs/output/](lecture11/docs/output/), [docs/evidence/lecture11/](docs/evidence/lecture11/README.md). Full run: `bash lecture11/run_experiments.sh` from Git Bash (uses `lab.win.sh` on Windows).
+
+Both labs have their own Compose project and their own volumes. Their scripts run `docker compose down -v` for that project only. These two were not run again on 3 December 2026. Their evidence is from the original runs.
 
 ## Two decisions worth discussing
 
