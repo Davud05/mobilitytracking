@@ -1,0 +1,18 @@
+> reset.js first
+
+> mongosh --quiet --file /scripts/lecture05/search.js
+[
+  {
+    cityId: 'CPH',
+    routeId: 'LINE-M2',
+    fromStopId: 'STOP-NORREPORT',
+    toStopId: 'STOP-AIRPORT',
+    tripId: 'LAB05-T-OK',
+    departureUtc: ISODate('2026-10-02T06:20:00.000Z'),
+    arrivalUtc: ISODate('2026-10-02T06:40:00.000Z'),
+    availableSeats: 10,
+    price: Decimal128('36.00'),
+    currency: 'DKK'
+  }
+]
+exit: 0

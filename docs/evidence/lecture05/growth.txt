@@ -1,0 +1,21 @@
+> reset.js first
+
+> mongosh --quiet --file /scripts/lecture05/growth.js
+{
+  fixture: {
+    bytes: 691,
+    departures: 4
+  },
+  hundred: {
+    bytes: 12307,
+    departures: 100
+  },
+  thousand: {
+    bytes: 123007,
+    departures: 1000
+  },
+  bytesPerDeparture: 123,
+  fixedBytes: 7,
+  departuresBefore16MiBLimit: 136400
+}
+exit: 0

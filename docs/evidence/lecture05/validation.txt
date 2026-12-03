@@ -1,0 +1,92 @@
+> reset.js first
+
+> mongosh --quiet --file /scripts/lecture05/validation.js
+{
+  label: 'departureUtc stored as a string',
+  inserted: false,
+  code: 121,
+  rulesNotSatisfied: [
+    {
+      operatorName: 'properties',
+      propertiesNotSatisfied: [
+        {
+          propertyName: 'departures',
+          details: [
+            {
+              operatorName: 'items',
+              reason: 'At least one item did not match the sub-schema',
+              itemIndex: 0,
+              details: [
+                {
+                  operatorName: 'properties',
+                  propertiesNotSatisfied: [
+                    {
+                      propertyName: 'departureUtc',
+                      details: [
+                        {
+                          operatorName: 'bsonType',
+                          specifiedAs: {
+                            bsonType: 'date'
+                          },
+                          reason: 'type did not match',
+                          consideredValue: '2026-10-02T06:20:00Z',
+                          consideredType: 'string'
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+{
+  label: 'availableSeats is -1',
+  inserted: false,
+  code: 121,
+  rulesNotSatisfied: [
+    {
+      operatorName: 'properties',
+      propertiesNotSatisfied: [
+        {
+          propertyName: 'departures',
+          details: [
+            {
+              operatorName: 'items',
+              reason: 'At least one item did not match the sub-schema',
+              itemIndex: 0,
+              details: [
+                {
+                  operatorName: 'properties',
+                  propertiesNotSatisfied: [
+                    {
+                      propertyName: 'availableSeats',
+                      details: [
+                        {
+                          operatorName: 'minimum',
+                          specifiedAs: {
+                            minimum: 0
+                          },
+                          reason: 'comparison failed',
+                          consideredValue: -1
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+{
+  invalidDocumentsStored: 0
+}
+exit: 0

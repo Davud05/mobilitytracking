@@ -1,0 +1,41 @@
+> reset.js first
+
+> mongosh --quiet --file /scripts/lecture05/updates.js
+First run:
+{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 2,
+  modifiedCount: 2,
+  upsertedCount: 0
+}
+Second run:
+{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 2,
+  modifiedCount: 0,
+  upsertedCount: 0
+}
+Copies of LAB05-T-OK:
+[
+  {
+    _id: 'LAB05:A',
+    toStopId: 'STOP-AIRPORT',
+    status: 'Cancelled',
+    departureUtc: ISODate('2026-10-02T06:20:00.000Z'),
+    arrivalUtc: ISODate('2026-10-02T06:40:00.000Z')
+  },
+  {
+    _id: 'LAB05:C',
+    toStopId: 'STOP-CENTRAL',
+    status: 'Cancelled',
+    departureUtc: ISODate('2026-10-02T06:20:00.000Z'),
+    arrivalUtc: ISODate('2026-10-02T06:40:00.000Z')
+  }
+]
+{
+  norreportToAirport: [],
+  norreportToCentral: []
+}
+exit: 0

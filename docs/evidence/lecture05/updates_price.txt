@@ -1,0 +1,49 @@
+> reset.js first
+
+> mongosh --quiet --file /scripts/lecture05/updates_price.js
+{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 4,
+  modifiedCount: 4,
+  upsertedCount: 0
+}
+[
+  {
+    _id: 'LAB05:A',
+    cityId: 'CPH',
+    routeId: 'LINE-M2',
+    price: Decimal128('40.00')
+  },
+  {
+    _id: 'LAB05:B',
+    cityId: 'CPH',
+    routeId: 'LAB-OTHER-ROUTE',
+    price: Decimal128('36.00')
+  },
+  {
+    _id: 'LAB05:C',
+    cityId: 'CPH',
+    routeId: 'LINE-M2',
+    price: Decimal128('40.00')
+  },
+  {
+    _id: 'LAB05:D',
+    cityId: 'LAB-OTHER-CITY',
+    routeId: 'LINE-M2',
+    price: Decimal128('36.00')
+  },
+  {
+    _id: 'LAB05:E',
+    cityId: 'CPH',
+    routeId: 'LINE-M2',
+    price: Decimal128('40.00')
+  },
+  {
+    _id: 'LAB05:F',
+    cityId: 'CPH',
+    routeId: 'LINE-M2',
+    price: Decimal128('40.00')
+  }
+]
+exit: 0

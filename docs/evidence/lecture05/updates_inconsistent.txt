@@ -1,0 +1,62 @@
+> reset.js first
+
+> mongosh --quiet --file /scripts/lecture05/updates_inconsistent.js
+Cancel LAB05-T-OK in LAB05:A only:
+{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 1,
+  modifiedCount: 1,
+  upsertedCount: 0
+}
+{
+  norreportToAirport: [],
+  norreportToCentral: [
+    'LAB05-T-OK'
+  ]
+}
+[
+  {
+    _id: 'LAB05:A',
+    toStopId: 'STOP-AIRPORT',
+    status: 'Cancelled',
+    departureUtc: ISODate('2026-10-02T06:20:00.000Z'),
+    arrivalUtc: ISODate('2026-10-02T06:40:00.000Z')
+  },
+  {
+    _id: 'LAB05:C',
+    toStopId: 'STOP-CENTRAL',
+    status: 'Scheduled',
+    departureUtc: ISODate('2026-10-02T06:20:00.000Z'),
+    arrivalUtc: ISODate('2026-10-02T06:40:00.000Z')
+  }
+]
+Repair: cancel the trip in every fixture document:
+{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 2,
+  modifiedCount: 1,
+  upsertedCount: 0
+}
+{
+  norreportToAirport: [],
+  norreportToCentral: []
+}
+[
+  {
+    _id: 'LAB05:A',
+    toStopId: 'STOP-AIRPORT',
+    status: 'Cancelled',
+    departureUtc: ISODate('2026-10-02T06:20:00.000Z'),
+    arrivalUtc: ISODate('2026-10-02T06:40:00.000Z')
+  },
+  {
+    _id: 'LAB05:C',
+    toStopId: 'STOP-CENTRAL',
+    status: 'Cancelled',
+    departureUtc: ISODate('2026-10-02T06:20:00.000Z'),
+    arrivalUtc: ISODate('2026-10-02T06:40:00.000Z')
+  }
+]
+exit: 0

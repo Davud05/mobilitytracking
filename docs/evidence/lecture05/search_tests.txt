@@ -1,0 +1,15 @@
+> reset.js first
+
+> mongosh --quiet --file /scripts/lecture05/search_tests.js
+PASS  journey_search          Norreport to Airport, 06:00 to 07:00  expected ["LAB05-T-OK"]  got ["LAB05-T-OK"]
+PASS  journey_search          End at 06:20                          expected []  got []
+PASS  journey_search          Start at 06:20                        expected ["LAB05-T-OK"]  got ["LAB05-T-OK"]
+PASS  journey_search          Airport to Norreport                  expected ["LAB05-T-E"]  got ["LAB05-T-E"]
+PASS  journey_search          Same search on 3 October              expected ["LAB05-T-F"]  got ["LAB05-T-F"]
+PASS  journey_search          Destination STOP-NO-MATCH             expected []  got []
+PASS  journey_search          Rejected: end equals start            expected "error: end must be after start"  got "error: end must be after start"
+PASS  journey_search          Rejected: end before start            expected "error: end must be after start"  got "error: end must be after start"
+PASS  journey_search          Rejected: empty destination           expected "error: toStopId must be a non-empty string"  got "error: toStopId must be a non-empty string"
+
+All cases passed
+exit: 0

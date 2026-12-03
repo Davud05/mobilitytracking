@@ -21,6 +21,14 @@ The init scripts are the lecture starter. They are not edited. Constraints and r
 | `docs/reporting.md` | Lecture 3 comparison and recommendation. |
 | `docs/assignments/` | The lab texts from the starters. |
 
+## Later lectures (weeks 40-47)
+
+Lectures 1-4 are the Compulsory Assignment 1 material described below. Every later lecture has its own folder, its own database or Compose profile, and a results page. Branch `lectureN` contains lectures 5 to N.
+
+| Lecture (week) | Topic | Work | Results |
+| --- | --- | --- | --- |
+| 5 (40) | MongoDB read model for direct journeys | [`database/mongodb/lecture05/`](database/mongodb/lecture05/) | [docs/journey-search.md](docs/journey-search.md), [docs/evidence/lecture05/](docs/evidence/lecture05/) |
+
 ## Start
 
 Docker Desktop with Compose.

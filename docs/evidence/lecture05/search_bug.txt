@@ -1,0 +1,30 @@
+> reset.js first
+
+> mongosh --quiet --file /scripts/lecture05/search_bug.js
+Broken query, two separate conditions on departures:
+[
+  'LAB05:A',
+  'LAB05:B'
+]
+Departures stored in LAB05:B:
+[
+  {
+    tripId: 'LAB05-T-B1',
+    departureUtc: ISODate('2026-10-02T05:55:00.000Z'),
+    status: 'Scheduled',
+    satisfiesStatus: true,
+    satisfiesTime: false
+  },
+  {
+    tripId: 'LAB05-T-B2',
+    departureUtc: ISODate('2026-10-02T06:15:00.000Z'),
+    status: 'Cancelled',
+    satisfiesStatus: false,
+    satisfiesTime: true
+  }
+]
+Fixed query, both conditions inside one $elemMatch:
+[
+  'LAB05:A'
+]
+exit: 0

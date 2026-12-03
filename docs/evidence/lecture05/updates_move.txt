@@ -1,0 +1,46 @@
+> reset.js first
+
+> mongosh --quiet --file /scripts/lecture05/updates_move.js
+{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 2,
+  modifiedCount: 2,
+  upsertedCount: 0
+}
+[
+  {
+    _id: 'LAB05:A',
+    toStopId: 'STOP-AIRPORT',
+    status: 'Scheduled',
+    departureUtc: ISODate('2026-10-02T07:05:00.000Z'),
+    arrivalUtc: ISODate('2026-10-02T07:25:00.000Z')
+  },
+  {
+    _id: 'LAB05:C',
+    toStopId: 'STOP-CENTRAL',
+    status: 'Scheduled',
+    departureUtc: ISODate('2026-10-02T07:05:00.000Z'),
+    arrivalUtc: ISODate('2026-10-02T07:25:00.000Z')
+  }
+]
+{
+  airport0600to0700: [],
+  airport0700to0800: [
+    {
+      tripId: 'LAB05-T-EDGE',
+      departureUtc: ISODate('2026-10-02T07:00:00.000Z')
+    },
+    {
+      tripId: 'LAB05-T-OK',
+      departureUtc: ISODate('2026-10-02T07:05:00.000Z')
+    }
+  ],
+  central0700to0800: [
+    {
+      tripId: 'LAB05-T-OK',
+      departureUtc: ISODate('2026-10-02T07:05:00.000Z')
+    }
+  ]
+}
+exit: 0
