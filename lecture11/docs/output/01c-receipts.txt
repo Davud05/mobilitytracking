@@ -1,0 +1,4 @@
+$ bash -c for f in receipts/*.json; do echo "$f: $(cat "$f")"; done
+receipts/R-001.json: {"ReportId":"R-001","Bucket":"mobility-archive-lab","Key":"validation-exports/2026-11-20/validations.jsonl","VersionId":"fae97ba7-ad39-420a-b807-0127ed261b80","Sha256":"3a41a3be76217883a3790a0c8889e53278575188dd5b61cf85226e6210ba4a2f","RowCount":3}
+receipts/R-002.json: {"ReportId":"R-002","Bucket":"mobility-archive-lab","Key":"validation-exports/2026-11-20/validations.jsonl","VersionId":"4e56b899-f034-415c-ac7d-230c4ed4515d","Sha256":"545370b304ada29a502c2e9430fe20d36d62f5bf527729220e24bd7fb81c4641","RowCount":4}
+[exit 0]

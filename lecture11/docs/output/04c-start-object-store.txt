@@ -1,0 +1,2 @@
+$ lab_compose --progress quiet start object-store
+[exit 0]

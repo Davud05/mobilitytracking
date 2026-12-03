@@ -1,0 +1,2 @@
+$ s3 s3api put-bucket-versioning --bucket mobility-archive-lab --versioning-configuration Status=Enabled
+[exit 0]

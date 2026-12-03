@@ -1,0 +1,5 @@
+$ s3 s3api get-bucket-versioning --bucket mobility-archive-lab
+{
+    "Status": "Enabled"
+}
+[exit 0]

@@ -1,0 +1,3 @@
+$ report verify R-001
+Matches
+[exit 0]

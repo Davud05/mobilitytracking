@@ -33,6 +33,7 @@ Lectures 1-4 are the Compulsory Assignment 1 material described below. Every lat
 | 8 (44) | Departure search and query optimization | [`lecture08/`](lecture08/README.md) | [lecture08/docs/evidence.md](lecture08/docs/evidence.md), [docs/evidence/lecture08/](docs/evidence/lecture08/README.md) |
 | 9 (45) | The last seat: concurrency in PostgreSQL | [`lecture09/`](lecture09/README.md) | [lecture09/docs/evidence.md](lecture09/docs/evidence.md), [docs/evidence/lecture09/](docs/evidence/lecture09/README.md) |
 | 10 (46) | MongoDB replica set: did the cancellation get through? | [`lecture10/`](lecture10/README.md) | [lecture10/docs/evidence.md](lecture10/docs/evidence.md), [docs/evidence/lecture10/](docs/evidence/lecture10/README.md) |
+| 11 (47) | Object versions in S3 and a report catalogue | [`lecture11/`](lecture11/README.md) | [lecture11/docs/evidence.md](lecture11/docs/evidence.md), [docs/evidence/lecture11/](docs/evidence/lecture11/README.md) |
 
 ## Start
 

@@ -1,0 +1,7 @@
+$ sql -c SELECT report_id, supersedes, version_id, row_count FROM reports WHERE report_id = 'R-002';
+ report_id | supersedes |              version_id              | row_count 
+-----------+------------+--------------------------------------+-----------
+ R-002     | R-001      | 4e56b899-f034-415c-ac7d-230c4ed4515d |         4
+(1 row)
+
+[exit 0]

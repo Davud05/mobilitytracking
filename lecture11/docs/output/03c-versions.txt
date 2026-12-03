@@ -1,0 +1,34 @@
+$ versions
+{
+    "Versions": [
+        {
+            "ETag": "\"84cede09f4a5aa8ea99627ed9713a705\"",
+            "Size": 404,
+            "StorageClass": "STANDARD",
+            "Key": "validation-exports/2026-11-20/validations.jsonl",
+            "VersionId": "4e56b899-f034-415c-ac7d-230c4ed4515d",
+            "IsLatest": true,
+            "LastModified": "2026-12-03T01:22:30.488000+00:00",
+            "Owner": {
+                "DisplayName": "minio",
+                "ID": "02d6176db174dc93cb1b899f7c6078f08654445fe8cf1b6ce98d8855f66bdbf4"
+            }
+        },
+        {
+            "ETag": "\"bb2ac15f906649c56b5372986e88cd92\"",
+            "Size": 303,
+            "StorageClass": "STANDARD",
+            "Key": "validation-exports/2026-11-20/validations.jsonl",
+            "VersionId": "fae97ba7-ad39-420a-b807-0127ed261b80",
+            "IsLatest": false,
+            "LastModified": "2026-12-03T01:22:28.722000+00:00",
+            "Owner": {
+                "DisplayName": "minio",
+                "ID": "02d6176db174dc93cb1b899f7c6078f08654445fe8cf1b6ce98d8855f66bdbf4"
+            }
+        }
+    ],
+    "RequestCharged": null,
+    "Prefix": "validation-exports/2026-11-20/validations.jsonl"
+}
+[exit 0]

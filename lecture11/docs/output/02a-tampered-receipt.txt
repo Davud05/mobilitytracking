@@ -1,0 +1,2 @@
+$ cat receipts/R-002.json
+{"ReportId":"R-002","Bucket":"mobility-archive-lab","Key":"validation-exports/2026-11-20/validations.jsonl","VersionId":"4e56b899-f034-415c-ac7d-230c4ed4515d","Sha256":"0000000000000000000000000000000000000000000000000000000000000000","RowCount":4}[exit 0]

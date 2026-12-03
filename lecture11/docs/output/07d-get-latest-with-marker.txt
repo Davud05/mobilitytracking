@@ -1,0 +1,5 @@
+$ s3 s3api get-object --bucket mobility-archive-lab --key validation-exports/2026-11-20/validations.jsonl /work/docs/output/latest-marker.bin
+
+An error occurred (NoSuchKey) when calling the GetObject operation (reached max retries: 0): The specified key does not exist.
+
+[exit 254]

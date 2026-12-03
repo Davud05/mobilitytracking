@@ -1,0 +1,3 @@
+$ report recover R-003
+InvalidReceipt
+[exit 1]

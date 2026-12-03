@@ -1,0 +1,3 @@
+$ report stage R-003 fixtures/validations-v1.jsonl
+Object upload failed.
+[exit 1]

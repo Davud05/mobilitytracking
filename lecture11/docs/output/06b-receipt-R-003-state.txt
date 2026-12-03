@@ -1,0 +1,4 @@
+$ bash -c ls -l receipts/R-003.json; echo "size=$(wc -c < receipts/R-003.json) bytes"
+-rw-r--r-- 1 Toxic 197609 0 Dec  3 02:23 receipts/R-003.json
+size=0 bytes
+[exit 0]

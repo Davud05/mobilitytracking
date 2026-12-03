@@ -1,0 +1,81 @@
+02:22:14 == 0. clean start
+02:22:22 00a-create-bucket  s3 s3api create-bucket --bucket mobility-archive-lab  -> exit 0
+02:22:24 00b-enable-versioning  s3 s3api put-bucket-versioning --bucket mobility-archive-lab --versioning-configuration Status=Enabled  -> exit 0
+02:22:25 00c-get-versioning  s3 s3api get-bucket-versioning --bucket mobility-archive-lab  -> exit 0
+02:22:26 00d-build  dotnet build src/MobilityTicketing.Reports -nologo -v q  -> exit 0
+02:22:26 == 1. publish the original, stage the correction
+02:22:28 01a-publish-R-001  report publish R-001 fixtures/validations-v1.jsonl  -> exit 0
+02:22:30 01b-stage-R-002  report stage R-002 fixtures/validations-v2.jsonl  -> exit 0
+02:22:30 01c-receipts  bash -c for f in receipts/*.json; do echo "$f: $(cat "$f")"; done  -> exit 0
+02:22:31 01d-show-reports  show_reports  -> exit 0
+02:22:32 01e-versions  versions  -> exit 0
+02:22:34   versions at key (newest first): 4e56b899-f034-415c-ac7d-230c4ed4515d True 404;fae97ba7-ad39-420a-b807-0127ed261b80 False 303;
+02:22:35   delete markers: None;
+02:22:37 01f-verify-R-002  report verify R-002  -> exit 3
+02:22:39 01g-verify-R-001-after-staging-v2  report verify R-001  -> exit 0
+02:22:39 R-001 version = fae97ba7-ad39-420a-b807-0127ed261b80 ; R-002 version = 4e56b899-f034-415c-ac7d-230c4ed4515d
+02:22:39 == 2. recover with a mismatched receipt
+02:22:39 02a-tampered-receipt  cat receipts/R-002.json  -> exit 0
+02:22:40 02b-recover-mismatch  report recover R-002 R-001  -> exit 1
+02:22:41 02c-show-reports  show_reports  -> exit 0
+02:22:42 02d-versions  versions  -> exit 0
+02:22:44   versions at key (newest first): 4e56b899-f034-415c-ac7d-230c4ed4515d True 404;fae97ba7-ad39-420a-b807-0127ed261b80 False 303;
+02:22:45   delete markers: None;
+02:22:45 02e-restored-receipt  cat receipts/R-002.json  -> exit 0
+02:22:45 == 3. recover with a nonexistent predecessor, then recover and repeat
+02:22:47 03a-recover-nonexistent-predecessor  report recover R-002 NOPE  -> exit 1
+02:22:48 03b-show-reports  show_reports  -> exit 0
+02:22:49 03c-versions  versions  -> exit 0
+02:22:50   versions at key (newest first): 4e56b899-f034-415c-ac7d-230c4ed4515d True 404;fae97ba7-ad39-420a-b807-0127ed261b80 False 303;
+02:22:52   delete markers: None;
+02:22:53 03d-recover-R-002-first  report recover R-002 R-001  -> exit 0
+02:22:55 03e-recover-R-002-repeat  report recover R-002 R-001  -> exit 0
+02:22:57 03f-verify-R-001  report verify R-001  -> exit 0
+02:22:59 03g-verify-R-002  report verify R-002  -> exit 0
+02:22:59 03h-show-reports  show_reports  -> exit 0
+02:23:00 03i-versions  versions  -> exit 0
+02:23:02   versions at key (newest first): 4e56b899-f034-415c-ac7d-230c4ed4515d True 404;fae97ba7-ad39-420a-b807-0127ed261b80 False 303;
+02:23:03   delete markers: None;
+02:23:05 03j-recover-R-002-without-predecessor  report recover R-002  -> exit 1
+02:23:06 03k-R-002-row  sql -c SELECT report_id, supersedes, version_id, row_count FROM reports WHERE report_id = 'R-002';  -> exit 0
+02:23:06 == 4. object store stopped
+02:23:06 04a-stop-object-store  lab_compose --progress quiet stop object-store  -> exit 0
+02:23:10 04b-verify-R-001-store-down  report verify R-001  -> exit 5
+02:23:11 04c-start-object-store  lab_compose --progress quiet start object-store  -> exit 0
+02:23:12 object store answers again
+02:23:14 04d-verify-R-001-store-back  report verify R-001  -> exit 0
+02:23:14 == 5. PostgreSQL stopped
+02:23:15 05a-stop-postgres  lab_compose --progress quiet stop postgres  -> exit 0
+02:23:18 05b-verify-R-001-postgres-down  report verify R-001  -> exit 4
+02:23:19 05c-start-postgres  lab_compose --progress quiet start postgres  -> exit 0
+02:23:19 postgres answers again
+02:23:21 05d-verify-R-001-postgres-back  report verify R-001  -> exit 0
+02:23:21 05e-show-reports  show_reports  -> exit 0
+02:23:21 == 6. own extras
+02:23:21 -- 6a. failed PUT: object store stopped during stage
+02:23:26 06a-stage-R-003-store-down  report stage R-003 fixtures/validations-v1.jsonl  -> exit 1
+02:23:26 06b-receipt-R-003-state  bash -c ls -l receipts/R-003.json; echo "size=$(wc -c < receipts/R-003.json) bytes"  -> exit 0
+02:23:30 06c-stage-R-003-retry  report stage R-003 fixtures/validations-v1.jsonl  -> exit 1
+02:23:31 06d-recover-R-003-empty-receipt  report recover R-003  -> exit 1
+02:23:33 06e-versions-after-failed-put  versions  -> exit 0
+02:23:35   versions at key (newest first): 4e56b899-f034-415c-ac7d-230c4ed4515d True 404;fae97ba7-ad39-420a-b807-0127ed261b80 False 303;
+02:23:36   delete markers: None;
+02:23:36 -- 6b. additional check: delete marker on the key
+02:23:38 07a-get-latest-before-marker  s3 s3api get-object --bucket mobility-archive-lab --key validation-exports/2026-11-20/validations.jsonl /work/docs/output/latest-before.bin  -> exit 0
+02:23:38   sha256 of latest object before marker : 545370b304ada29a502c2e9430fe20d36d62f5bf527729220e24bd7fb81c4641  (v2 file: 545370b304ada29a502c2e9430fe20d36d62f5bf527729220e24bd7fb81c4641)
+02:23:40 07b-get-v1-by-version-id  s3 s3api get-object --bucket mobility-archive-lab --key validation-exports/2026-11-20/validations.jsonl --version-id fae97ba7-ad39-420a-b807-0127ed261b80 /work/docs/output/v1-by-version.bin  -> exit 0
+02:23:40   sha256 of R-001 version               : 3a41a3be76217883a3790a0c8889e53278575188dd5b61cf85226e6210ba4a2f  (v1 file: 3a41a3be76217883a3790a0c8889e53278575188dd5b61cf85226e6210ba4a2f)
+02:23:42 07c-delete-without-version-id  s3 s3api delete-object --bucket mobility-archive-lab --key validation-exports/2026-11-20/validations.jsonl  -> exit 0
+02:23:42   delete marker version = ea617479-b241-4b00-9803-f538087a81c4
+02:23:43   versions at key (newest first): 4e56b899-f034-415c-ac7d-230c4ed4515d False 404;fae97ba7-ad39-420a-b807-0127ed261b80 False 303;
+02:23:45   delete markers: ea617479-b241-4b00-9803-f538087a81c4 True;
+02:23:47 07d-get-latest-with-marker  s3 s3api get-object --bucket mobility-archive-lab --key validation-exports/2026-11-20/validations.jsonl /work/docs/output/latest-marker.bin  -> exit 254
+02:23:48 07e-verify-R-001-with-marker  report verify R-001  -> exit 0
+02:23:50 07f-verify-R-002-with-marker  report verify R-002  -> exit 0
+02:23:52 07g-remove-marker  s3 s3api delete-object --bucket mobility-archive-lab --key validation-exports/2026-11-20/validations.jsonl --version-id ea617479-b241-4b00-9803-f538087a81c4  -> exit 0
+02:23:53   versions at key (newest first): 4e56b899-f034-415c-ac7d-230c4ed4515d True 404;fae97ba7-ad39-420a-b807-0127ed261b80 False 303;
+02:23:54   delete markers: None;
+02:23:56 07h-verify-R-001-after-marker-removed  report verify R-001  -> exit 0
+02:23:56 == done
+02:23:57 08a-final-reports  show_reports  -> exit 0
+02:23:57 08b-final-ps  lab_compose --progress quiet ps  -> exit 0

@@ -1,0 +1,2 @@
+$ lab_compose --progress quiet stop postgres
+[exit 0]

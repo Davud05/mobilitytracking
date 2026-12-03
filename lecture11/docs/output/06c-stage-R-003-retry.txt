@@ -1,0 +1,3 @@
+$ report stage R-003 fixtures/validations-v1.jsonl
+The file '<repo>\lecture11\receipts\R-003.json' already exists.
+[exit 1]

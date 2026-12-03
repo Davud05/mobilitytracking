@@ -1,0 +1,6 @@
+$ s3 s3api delete-object --bucket mobility-archive-lab --key validation-exports/2026-11-20/validations.jsonl
+{
+    "DeleteMarker": true,
+    "VersionId": "ea617479-b241-4b00-9803-f538087a81c4"
+}
+[exit 0]

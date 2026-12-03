@@ -1,0 +1,3 @@
+$ report stage R-002 fixtures/validations-v2.jsonl
+4e56b899-f034-415c-ac7d-230c4ed4515d
+[exit 0]

@@ -1,0 +1,11 @@
+$ s3 s3api get-object --bucket mobility-archive-lab --key validation-exports/2026-11-20/validations.jsonl --version-id fae97ba7-ad39-420a-b807-0127ed261b80 /work/docs/output/v1-by-version.bin
+{
+    "AcceptRanges": "bytes",
+    "LastModified": "2026-12-03T01:22:28+00:00",
+    "ContentLength": 303,
+    "ETag": "\"bb2ac15f906649c56b5372986e88cd92\"",
+    "VersionId": "fae97ba7-ad39-420a-b807-0127ed261b80",
+    "ContentType": "application/x-ndjson",
+    "Metadata": {}
+}
+[exit 0]

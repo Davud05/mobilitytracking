@@ -1,0 +1,5 @@
+$ s3 s3api create-bucket --bucket mobility-archive-lab
+{
+    "Location": "/mobility-archive-lab"
+}
+[exit 0]

@@ -1,0 +1,3 @@
+$ report verify R-002
+UnknownReport
+[exit 3]

@@ -1,0 +1,3 @@
+$ report recover R-002
+ReportConflict
+[exit 1]

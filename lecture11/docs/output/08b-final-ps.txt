@@ -1,0 +1,5 @@
+$ lab_compose --progress quiet ps
+NAME                                  IMAGE                                     COMMAND                  SERVICE        CREATED              STATUS                    PORTS
+mobility-storage-lab-object-store-1   pgsty/silo:RELEASE.2026-11-12T00-00-00Z   "/usr/bin/docker-ent…"   object-store   About a minute ago   Up 30 seconds             127.0.0.1:19011->9000/tcp
+mobility-storage-lab-postgres-1       postgres:17                               "docker-entrypoint.s…"   postgres       About a minute ago   Up 38 seconds (healthy)   127.0.0.1:25411->5432/tcp
+[exit 0]

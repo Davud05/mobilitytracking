@@ -1,0 +1,5 @@
+$ report recover R-002 NOPE
+23503: insert or update on table "reports" violates foreign key constraint "reports_supersedes_fkey"
+
+DETAIL: Detail redacted as it may contain sensitive data. Specify 'Include Error Detail' in the connection string to include this information.
+[exit 1]

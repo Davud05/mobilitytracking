@@ -1,0 +1,3 @@
+$ report recover R-002 R-001
+Recovery of R-002 stopped: verification of version 4e56b899-f034-415c-ac7d-230c4ed4515d returned Mismatch. The catalogue was not changed.
+[exit 1]

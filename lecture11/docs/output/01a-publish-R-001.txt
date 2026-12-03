@@ -1,0 +1,3 @@
+$ report publish R-001 fixtures/validations-v1.jsonl
+Saved R-001
+[exit 0]

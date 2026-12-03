@@ -1,0 +1,28 @@
+PREDICTIONS (written before running any experiment; the run script never overwrites this file)
+
+Fixtures (computed locally): v1 = 303 bytes, 3 newlines, sha256 3a41a3be...4a2f; v2 = 404 bytes, 4 newlines, sha256 545370b3...4641.
+Both reports use the same bucket/key; the bucket has versioning enabled.
+
+1. publish R-001 v1  -> prints "Saved R-001", exit 0; catalogue row R-001 (row_count 3, sha256 of v1, supersedes empty).
+   stage   R-002 v2  -> prints a version ID (different from R-001's), exit 0; NO catalogue row for R-002 (only a receipt file).
+   show_reports      -> only R-001.
+   list-object-versions -> two versions of the same key; the R-002 version is IsLatest=true, R-001's is not.
+   verify R-002      -> UnknownReport, exit 3 (no catalogue row yet).
+   verify R-001      -> Matches, exit 0, although the latest object at the key is now v2 (exact version is read).
+2. Receipt R-002 with Sha256 = 64 zeros, "recover R-002 R-001" -> exception "Recovery ... Mismatch", exit 1, catalogue unchanged
+   (still only R-001), no new object version (recovery never PUTs). After restoring the backup recovery works again.
+3. "recover R-002 NOPE" (nonexistent predecessor) -> the verification passes but the INSERT violates the supersedes foreign key ->
+   CatalogueException, exit 1, catalogue and version list unchanged.
+   Then: recover R-002 R-001 -> "Saved R-002" exit 0; the same again -> "Saved R-002" exit 0 (identical row, ON CONFLICT DO NOTHING and the
+   identical-row check), no duplicate row, no new version; verify R-001 -> Matches (0); verify R-002 -> Matches (0);
+   show_reports -> R-001 (3 rows, no predecessor), R-002 (4 rows, supersedes R-001); versions still exactly two.
+4. Object store stopped: verify R-001 -> ReadFailed, exit 5 (catalogue read works, the version read fails).
+   After restart: Matches, exit 0. A failed read returns no bytes, so it cannot say whether the bytes changed: it is "unknown", not Mismatch.
+5. PostgreSQL stopped: verify R-001 -> CatalogueReadFailed, exit 4 (before any object read). The object store was fine, so this
+   is a different failure from step 4; both are "unknown", distinguished by exit code only.
+6. (own extras)
+   a) recover R-002 (without predecessor) after it was saved with R-001 -> InvalidOperationException ReportConflict, exit 1; the row keeps supersedes = R-001.
+   b) Failed PUT: stop the store, "stage R-003 ..." -> ObjectStoreException "Object upload failed.", exit 1; an EMPTY receipts/R-003.json stays.
+      Retrying stage R-003 -> IOException (file already exists), exit 1, without any PUT. "recover R-003" -> InvalidReceipt, exit 1.
+   c) Additional check: delete-object on the key (no version ID) adds a delete marker; verify R-001 still Matches because an exact
+      version is read; a read without version ID would fail (404 / delete marker). Removing the marker restores the state.
